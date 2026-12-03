@@ -6,6 +6,7 @@ import { copyImage, saveImages } from './imageSave';
 import type { Prefs, Toast } from './main';
 import { EconSettings } from './Econ';
 import { A, EMBED, H } from './base';
+import { UpdateKit } from './UpdateKit';
 
 // ---------- 공용 ----------
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -617,6 +618,7 @@ export function SettingsPage({ toast, prefs, setPrefs }: { toast: Toast; prefs: 
           <StockAdd add={(n) => call('/stock', { name: n }, '종목을 넣었어요')} />
         </div>
       </section>
+      {!EMBED && <UpdateKit upstream="moamoa-money/stock-diary" storageKey="mi_repo" />}
       {!EMBED && <section className="card">
         <h3>비밀번호 바꾸기</h3>
         <div className="row wrap">
