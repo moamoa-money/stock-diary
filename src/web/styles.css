@@ -286,3 +286,25 @@ textarea.text { resize: vertical; line-height: 1.65; }
 .cf-mood { font-size: 13.5px; color: #4a463f; margin-left: 6px; }
 .cafe .tbl.sm { margin-top: 6px; }
 .cf-day { font-size: 12px; color: var(--muted); margin-right: 6px; }
+
+/* 큰 탭 아래 모의투자 작은 탭 (이슈브리핑과 같은 밑줄 탭) */
+.app > .e-sub { display: flex; }
+/* 모아 보기 */
+.col-chips { display: grid; gap: 8px; margin-top: 12px; }
+.col-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.col-lab { color: var(--muted); font-size: 13px; min-width: 64px; }
+.col-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+.col-grid > .card { margin: 0; }
+.col-card { cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+.col-card:hover { box-shadow: 0 6px 18px rgba(110, 95, 75, .18); }
+.col-card .row { gap: 6px; }
+.col-card .cf-box { margin: 0; }
+.col-t { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid #f0ede5; font-size: 14.5px; }
+.col-hit { border-radius: 999px; font-size: 12px; font-weight: 700; padding: 1px 9px; }
+.col-hit.o { background: #B7D9C1; color: #0F5132; }
+.col-hit.x { background: #F3D6D3; color: #C8372D; }
+.col-hit.w { background: #ECE9E0; color: var(--muted); }
+.col-card .cp { margin: 0; font-size: 14.5px; line-height: 1.65; white-space: pre-line; }
+/* 글자 로고 (공부 앱 STUDY와 같은 모양) */
+.wordmark { display: inline-block; border: 2px solid #0F5132; color: #0F5132; border-radius: 12px; padding: 4px 13px; font-weight: 800; letter-spacing: .06em; font-size: 15px; line-height: 1.4; white-space: nowrap; }
+.wordmark.big { font-size: 20px; padding: 7px 18px; border-radius: 14px; }
