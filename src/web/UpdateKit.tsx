@@ -58,12 +58,14 @@ export function UpdateKit({ upstream, storageKey }: { upstream: string; storageK
       {repo && state !== 'on' && (
         <ol className="upd-steps muted small">
           <li>버튼을 누르면 내용이 <b>복사</b>되고 깃허브 새 파일 화면이 열림</li>
-          <li>가운데 큰 칸(Enter file contents here)을 누르고 <b>붙여넣기</b> (윈도우 Ctrl+V · 맥 ⌘V · 휴대폰은 길게 눌러 붙여넣기)</li>
+          <li><b className="upd-warn">바로 붙여넣지 말고</b> 아래 넓은 칸의 'Enter file contents here' 글자를 <b>먼저 한 번 클릭</b> → 그다음 <b>붙여넣기</b> (윈도우 Ctrl+V · 맥 ⌘V · 휴대폰은 길게 눌러 붙여넣기). 맨 위 파일 이름 칸은 건드리지 않기
+            <img className="upd-img" src="/paste-here.png" alt="깃허브 화면: 맨 위 이름 칸은 건드리지 말고, 아래 넓은 칸을 먼저 클릭한 뒤 붙여넣기" />
+          </li>
           <li>오른쪽 위 초록 <b>Commit changes…</b> → 한 번 더 초록 <b>Commit changes</b></li>
           <li>이 화면으로 돌아와 새로고침 → '켜져 있어요 ✓'</li>
         </ol>
       )}
-      {copied && state !== 'on' && <p className="muted small">✓ 내용을 복사했어요. 깃허브 화면의 큰 칸에 붙여넣기만 하면 돼요.</p>}
+      {copied && state !== 'on' && <p className="muted small">✓ 내용을 복사했어요. 깃허브 화면 아래 넓은 칸을 먼저 클릭한 뒤 붙여넣기 하세요. (맨 위 이름 칸에 붙여넣으면 오류가 나요)</p>}
       {state === 'err' && <p className="muted small">주소를 확인해 주세요 (깃허브에서 내 저장소 화면 주소를 그대로 복사).</p>}
     </section>
   );
