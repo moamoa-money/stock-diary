@@ -332,3 +332,12 @@ textarea.text { resize: vertical; line-height: 1.65; }
 }
 .upd-warn { color: #C8372D; }
 .upd-img { display: block; width: 100%; max-width: 520px; margin: 8px 0 4px; border: 1px solid #ddd; border-radius: 10px; }
+
+/* 네이버 증권 바로가기 목록 (2026-12-03) */
+.e-nvm { position: relative; }
+.e-nvm .btn { padding: 4px 14px !important; font-size: 13px; }
+.e-nvm-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 190px; max-height: 360px; overflow-y: auto; background: #fff; border: 1px solid #e3e1da; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 6px; display: flex; flex-direction: column; }
+.e-nvm-list a { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 9px; font-size: 14px; color: inherit; text-decoration: none; }
+.e-nvm-list a:hover { background: #f1efe8; }
+.e-nvm-list a span { color: #9a9a92; }
+.e-nvm-list .e-nvm-all { border-top: 1px solid #eee; margin-top: 4px; padding-top: 10px; color: #6b6b63; }

@@ -34,6 +34,29 @@ const addMonth = (m: string, k: number) => {
 };
 const naver = (it: { name: string; link: string }) => it.link || `https://m.stock.naver.com/search?keyword=${encodeURIComponent(it.name)}`;
 
+// 네이버 증권 바로가기: 버튼 하나 → 누르면 목록이 펼쳐짐 (종목이 늘어도 한 칸)
+function NaverMenu({ items }: { items: { id: number; name: string; link: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  return (
+    <div className="e-nvm" ref={ref}>
+      <button className={`btn small ${open ? 'on' : ''}`} onClick={() => setOpen(!open)}>네이버 증권 ↗</button>
+      {open && (
+        <div className="e-nvm-list">
+          {items.map((it) => <a key={it.id} href={naver(it)} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>{it.name}<span>↗</span></a>)}
+          <a href="https://m.stock.naver.com/" target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="e-nvm-all">네이버 증권 첫 화면<span>↗</span></a>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // 선 아이콘 (앱 분위기에 맞게 가는 선)
 const ico = (d: React.ReactNode) => <svg className="e-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
 const IcoChart = () => ico(<><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></>);
@@ -112,13 +135,7 @@ function MarketCalendar({ toast, onSaved }: { toast: Toast; onSaved: () => void 
         <button className="btn small" onClick={() => setMonth(addMonth(m.month, 1))}>▶</button>
         {m.month !== m.today.slice(0, 7) && <button className="btn small" onClick={() => setMonth(m.today.slice(0, 7))}>이번 달</button>}
         <span className="spacer" />
-        <span className="e-nv">
-          <span className="muted small">네이버 증권</span>
-          {group?.items.map((it) => (
-            <a key={it.id} className="btn small" href={naver(it)} target="_blank" rel="noreferrer">{it.name} ↗</a>
-          ))}
-          <a className="btn small" href="https://m.stock.naver.com/" target="_blank" rel="noreferrer">전체 ↗</a>
-        </span>
+        <NaverMenu items={group?.items ?? []} />
       </div>
       <div className="e-chips">
         <button className={`e-chip ${valid.length === 0 ? 'on' : ''}`} onClick={() => save([])}>전체</button>
