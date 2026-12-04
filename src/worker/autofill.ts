@@ -143,7 +143,7 @@ export async function skipEvent(env: Env, date: unknown, title: unknown) {
   await setSetting(env, 'econ_sug_skip', JSON.stringify([...cur.filter((k) => k.slice(0, 10) >= cut), `${d}|${t}`]));
 }
 
-// 모의투자 앱(설치한 사람마다): 정해진 시각 대신 '앱을 열 때' 불러옴 — 마지막으로 불러온 지 3시간 넘었을 때만
+// 앱을 열 때 불러오기 — 마지막으로 불러온 지 3시간 넘었을 때만 (모의투자 앱은 이것만, 공부 앱은 정해진 시각 + 이것)
 export async function autofillIfDue(env: Env) {
   const last = JSON.parse((await getSetting(env, 'econ_auto_last')) ?? 'null') as { at: number } | null;
   if (last && Date.now() - last.at < 3 * 3600 * 1000) return;

@@ -179,10 +179,12 @@ export async function saveJournal(env: Env, b: Record<string, unknown>) {
   if (b.indices && typeof b.indices === 'object') {
     for (const [k, raw] of Object.entries(b.indices as Record<string, unknown>)) {
       const id = Number(k);
-      if (raw === '' || raw === null) await run(env, 'DELETE FROM econ_values WHERE item_id = ? AND date = ?', [id, date]);
+      // 빈칸: 직접 적은 값만 지움 (자동으로 채운 값은 화면을 열어 둔 사이에 들어온 것일 수 있어서 남김)
+      if (raw === '' || raw === null) await run(env, 'DELETE FROM econ_values WHERE item_id = ? AND date = ? AND auto = 0', [id, date]);
       else {
         const n = num(raw);
-        if (n !== null) await run(env, 'INSERT INTO econ_values (item_id, date, value, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(item_id, date) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [id, date, n, Date.now()]);
+        // 값을 바꿨을 때만 '직접 적은 값'(auto = 0)으로 — 자동 값을 그대로 다시 저장하면 자동 표시 유지
+        if (n !== null) await run(env, 'INSERT INTO econ_values (item_id, date, value, updated_at, auto) VALUES (?, ?, ?, ?, 0) ON CONFLICT(item_id, date) DO UPDATE SET auto = CASE WHEN econ_values.value = excluded.value THEN econ_values.auto ELSE 0 END, value = excluded.value, updated_at = CASE WHEN econ_values.value = excluded.value THEN econ_values.updated_at ELSE excluded.updated_at END', [id, date, n, Date.now()]);
       }
     }
   }

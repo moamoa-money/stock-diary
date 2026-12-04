@@ -130,7 +130,7 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
         <div className="idx">
           {d.indices.map((i) => (
             <label key={i.id} className="ib">
-              <a href={naver(i)} target="_blank" rel="noreferrer">{i.name} ↗</a>
+              <a href={naver(i)} target="_blank" rel="noreferrer" title="네이버 증권에서 보기">{i.name}</a>
               <input className="text" inputMode="decimal" placeholder="—" value={iv[i.id] ?? ''} onChange={(e) => setIv({ ...iv, [i.id]: e.target.value })} />
               {iv[i.id] && Number(iv[i.id].replace(/,/g, '')) ? <Chg now={Number(iv[i.id].replace(/,/g, ''))} before={i.prev} /> : <span className="muted small">&nbsp;</span>}
             </label>
@@ -172,7 +172,7 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
             <div className="idx">
               {held.map((s) => (
                 <label key={s.id} className="ib">
-                  <a href={naver(s)} target="_blank" rel="noreferrer">{s.name} ↗</a>
+                  <a href={naver(s)} target="_blank" rel="noreferrer" title="네이버 증권에서 보기">{s.name}</a>
                   <input className="text" inputMode="decimal" placeholder="현재가" value={pv[s.id] ?? ''} onChange={(e) => setPv({ ...pv, [s.id]: e.target.value })} />
                   {s.qty > 0 && pv[s.id] ? <Chg now={Number(String(pv[s.id]).replace(/,/g, ''))} before={s.avg} /> : <span className="muted small">{s.qty > 0 ? `${fmt(s.qty)}주` : '관심'}</span>}
                 </label>

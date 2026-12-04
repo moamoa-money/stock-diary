@@ -386,3 +386,7 @@ tr.dragging .drag-handle { cursor: grabbing; color: var(--main); }
 .e-grp-name:hover { background: #ECE9E0; }
 .e-grp-name:hover svg { color: var(--main); }
 .e-grp-in { width: 130px !important; font-weight: 700; }
+/* 일지 지수 칸: 이름은 가운데, ▲▼%는 오른쪽 (값과 줄 맞춤) */
+.ib a { text-align: center; }
+.ib > span:last-child { text-align: right; padding-right: 4px; }
+.ib a:hover { text-decoration: underline; }
