@@ -40,6 +40,7 @@ export async function econRoute(env: Env, path: string, method: string, b: B, q:
     if (path === '/econ/item') return ((await E.saveItem(env, b), ok));
     if (path === '/econ/item/hide') return ((await E.hideItem(env, b.id), ok));
     if (path === '/econ/move') return ((await E.moveThing(env, b.kind, b.id, b.dir), ok));
+    if (path === '/econ/group/order') return ((await E.orderGroups(env, b.ids), ok));
   }
   return NONE;
 }

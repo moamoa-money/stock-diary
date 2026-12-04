@@ -59,6 +59,35 @@ const MOCK = [
   ['/cafe', '카페 이미지'],
 ] as const;
 
+// 업데이트 소식: 새 기능이 들어오면 한 번만 가운데 창으로 알림 (확인을 눌러야 닫힘). 새 소식이 생기면 NEWS.id를 바꾸고 줄만 고치기
+const NEWS = {
+  id: '2026-12-auto',
+  lines: [
+    ['시장 값 자동 불러오기', '앱을 열면 지수·유가·금·환율·미국 종목의 종가가 시장 달력에 저절로 채워져요. 직접 적은 값은 그대로예요.'],
+    ['이번 주 미국 주요 일정 추천', '고용·물가·금리 발표 같은 큰 일정을 보여 드려요. 넣고 싶은 것만 골라 달력에 넣으세요.'],
+    ['내 종목도 자동으로', "설정 → 시장 묶음에서 종목 옆 '직접'을 누르고 티커(예: 애플은 AAPL, 삼성전자는 005930.KS)를 넣으면 그 종목도 자동으로 채워져요."],
+    ['네이버 증권 버튼 정리', '시장 달력의 네이버 증권 바로가기를 버튼 하나로 모았어요.'],
+  ],
+};
+function UpdateNews() {
+  const [show, setShow] = useState(false);
+  useEffect(() => void api<{ seen: string }>(`/news?id=${NEWS.id}`).then((r) => setShow(r.seen !== NEWS.id)).catch(() => {}), []);
+  if (!show) return null;
+  const ok = () => (setShow(false), void api('/news/seen', { id: NEWS.id }).catch(() => {}));
+  return (
+    <div className="modal news">
+      <section className="card news-card" role="dialog" aria-label="업데이트 소식">
+        <div className="news-tag">업데이트</div>
+        <h2>새로워졌어요</h2>
+        <ol>
+          {NEWS.lines.map(([t, d]) => <li key={t}><b>{t}</b><span>{d}</span></li>)}
+        </ol>
+        <button className="btn primary news-ok" onClick={ok}>확인</button>
+      </section>
+    </div>
+  );
+}
+
 function App() {
   const [st, setSt] = useState<{ setup: boolean; in: boolean; prefs: Prefs | null } | null>(null);
   const [toastMsg, setToastMsg] = useState<{ msg: string; bad: boolean } | null>(null);
@@ -104,6 +133,7 @@ function App() {
         </div>
       )}
       <main>{page}</main>
+      <UpdateNews />
       {toastMsg && <div className={`toast ${toastMsg.bad ? 'bad' : ''}`}>{toastMsg.msg}</div>}
     </div>
   );
