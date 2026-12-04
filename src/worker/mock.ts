@@ -159,12 +159,17 @@ export async function journalDay(env: Env, dateRaw: unknown) {
   const p = new Map(prevVals);
   const pr = new Map(prices);
   const schedule = await scheduleText(env, date);
+  // 그 주(월~일) 증시 일정 전부 — 일지 쓸 때 이번 주 흐름 참고용
+  const mon = weekOf(date);
+  const sun = new Date(Date.parse(`${mon}T00:00:00Z`) + 6 * 86400e3).toISOString().slice(0, 10);
+  const weekEvents = await all(env, 'SELECT date, title FROM econ_events WHERE date BETWEEN ? AND ? ORDER BY date, id', [mon, sun], (r) => ({ date: String(r.date), title: String(r.title) }));
   return {
     date,
     week: weekOf(date),
     journal: j || schedule ? { ...(j ?? { plan: '', mood: '', moodNote: '', thought: '' }), schedule } : null,
     trades,
     scenario: sc ?? '',
+    weekEvents,
     indices: idx.map((i) => ({ ...i, value: v.get(i.id) ?? null, prev: p.get(i.id) ?? null })),
     stocks: stocks.map((s) => ({ ...s, price: pr.get(s.id) ?? null })),
   };
