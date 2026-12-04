@@ -211,25 +211,30 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
 
       <section className="card">
         <div className="lab">일지 · 그날의 생각</div>
-        <textarea className="text thought" placeholder="오늘 매매하면서 든 생각, 배운 점, 다음에 고칠 점" value={f.thought} onChange={(e) => setF({ ...f, thought: e.target.value })} />
+        <textarea className="text thought" rows={2} placeholder="오늘 매매하면서 든 생각, 배운 점, 다음에 고칠 점" value={f.thought} onChange={(e) => setF({ ...f, thought: e.target.value })} />
       </section>
 
       {d.review && (
         <section className="card wr">
           <div className="row"><div className="lab" style={{ margin: 0 }}>이번 주 돌아보기 <span className="muted small">{md(d.review.week, false)} ~ {md(d.review.end, false)}</span></div><span className="spacer" /><span className="muted small">한 주에 한 번, 그 주 아무 날 일지에서나</span></div>
           <div className="wr-st">
-            <div><small>이번 주 매매</small><b>매수 {d.review.buys} · 매도 {d.review.sells}</b></div>
-            <div><small>예상 맞힌 비율</small><b>{d.review.checked ? `${d.review.hit} / ${d.review.checked}` : '—'}</b></div>
-            <div><small>지금 누적 수익률</small><b><Chg now={acc.total} before={acc.deposit} /></b></div>
+            <span>이번 주 매매 <b>매수 {d.review.buys} · 매도 {d.review.sells}</b></span>
+            <span>예상 맞힌 비율 <b>{d.review.checked ? `${d.review.hit} / ${d.review.checked}` : '—'}</b></span>
+            <span>누적 수익률 <b><Chg now={acc.total} before={acc.deposit} /></b></span>
           </div>
-          <div className="lab">계좌 점검 <span className="muted small">· 보유·매도 결정의 근거</span></div>
-          <textarea className="text" rows={2} placeholder="예: 하이닉스 실적 기대 그대로 → 보유 / 현대차 환율 꺾임 → 일부 매도" value={f.rvHold} onChange={(e) => setF({ ...f, rvHold: e.target.value })} />
-          <div className="lab" style={{ marginTop: 12 }}>피드백 <span className="muted small">· 판단이 틀렸나, 심리가 틀렸나</span></div>
-          <div className="row wrap" style={{ marginBottom: 8 }}>
-            <span className="muted small">판단</span><Pills value={f.rvJudge} set={(v) => setF({ ...f, rvJudge: v })} opts={['o', 'x']} labels={{ o: '맞음', x: '틀림' }} />
-            <span className="muted small" style={{ marginLeft: 10 }}>심리</span><Pills value={f.rvMood} set={(v) => setF({ ...f, rvMood: v })} opts={['keep', 'shaken']} labels={{ keep: '지킴', shaken: '흔들림' }} />
+          <div className="wr-2">
+            <div>
+              <div className="lab">계좌 점검 <span className="muted small">· 보유·매도 결정의 근거</span></div>
+              <textarea className="text" rows={2} placeholder="예: 하이닉스 실적 기대 그대로 → 보유 / 현대차 환율 꺾임 → 일부 매도" value={f.rvHold} onChange={(e) => setF({ ...f, rvHold: e.target.value })} />
+            </div>
+            <div>
+              <div className="lab row wrap" style={{ gap: 6 }}>피드백
+                <Pills value={f.rvJudge} set={(v) => setF({ ...f, rvJudge: v })} opts={['o', 'x']} labels={{ o: '판단 맞음', x: '판단 틀림' }} />
+                <Pills value={f.rvMood} set={(v) => setF({ ...f, rvMood: v })} opts={['keep', 'shaken']} labels={{ keep: '심리 지킴', shaken: '심리 흔들림' }} />
+              </div>
+              <textarea className="text" rows={2} placeholder="예: 판단은 맞았으나 조급하게 추격 매수" value={f.rvFeedback} onChange={(e) => setF({ ...f, rvFeedback: e.target.value })} />
+            </div>
           </div>
-          <textarea className="text" rows={2} placeholder="예: 판단은 맞았으나 조급하게 추격 매수" value={f.rvFeedback} onChange={(e) => setF({ ...f, rvFeedback: e.target.value })} />
         </section>
       )}
 

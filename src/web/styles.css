@@ -62,7 +62,7 @@ textarea.text { resize: vertical; line-height: 1.65; }
 .pill.on.up { background: #f8e3e1; color: var(--up); } .pill.on.down { background: #e2ebf7; color: var(--down); } .pill.on.flat { background: #ECE9E0; color: var(--muted); }
 .pill.on.buy { background: var(--up); color: #fff; } .pill.on.sell { background: var(--down); color: #fff; }
 .pill.on.fear { background: #e2ebf7; color: var(--down); } .pill.on.anxious { background: #e8eef3; color: #4f6a85; } .pill.on.neutral { background: #f6ead2; color: #9a6c17; } .pill.on.hope { background: #fbe9dc; color: #b8622b; } .pill.on.greed { background: #f8e3e1; color: var(--up); }
-.thought { min-height: 160px; }
+.thought { min-height: 56px; }
 .savebar { position: sticky; bottom: 14px; display: flex; justify-content: flex-end; z-index: 4; }
 .saved { color: var(--main); font-weight: 700; padding: 10px 18px; background: #eef5f0; border-radius: 999px; box-shadow: 0 6px 14px rgba(110,95,75,.14); }
 .modal { position: fixed; inset: 0; z-index: 50; background: rgba(20,30,25,.35); display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -464,3 +464,12 @@ tr.dragging .drag-handle { cursor: grabbing; color: var(--main); }
 /* 이번 주 돌아보기: 고른 판단·심리 표시 */
 .pill.on.o, .pill.on.keep { background: #0F5132; color: #fff; }
 .pill.on.x, .pill.on.shaken { background: #F8E3E1; color: var(--up); }
+
+/* 이번 주 돌아보기 짧게 (2026-12-04): 숫자는 한 줄, 점검·피드백은 나란히 */
+.wr-st { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 12px; font-size: 14px; color: var(--muted); }
+.wr-st > span { background: none; border: 0; padding: 0; }
+.wr-st b { color: var(--ink); font-size: 15px; margin-left: 4px; }
+.wr-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.wr-2 .lab { min-height: 28px; display: flex; align-items: center; }
+.wr-2 textarea { min-height: 64px; }
+@media (max-width: 700px) { .wr-2 { grid-template-columns: 1fr; } }
