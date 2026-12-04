@@ -38,7 +38,8 @@ const MOOD: Record<string, string> = { fear: '공포', anxious: '불안', neutra
 const MOODS = ['fear', 'anxious', 'neutral', 'hope', 'greed'];
 
 interface Trade { id: number; date: string; stockId: number; name: string; side: 'buy' | 'sell'; qty: number; price: number; expect: string; actual: string; reason: string; mood: string }
-interface Day { date: string; week: string; journal: { schedule: string; plan: string; mood: string; moodNote: string; thought: string } | null; trades: Trade[]; scenario: string; indices: { id: number; name: string; link: string; value: number | null; prev: number | null }[]; stocks: { id: number; name: string; link: string; price: number | null }[]; weekEvents?: { date: string; title: string }[] }
+interface Day { date: string; week: string; journal: { schedule: string; plan: string; mood: string; moodNote: string; thought: string } | null; trades: Trade[]; scenario: string; indices: { id: number; name: string; link: string; value: number | null; prev: number | null }[]; stocks: { id: number; name: string; link: string; price: number | null }[]; weekEvents?: { date: string; title: string }[]; notice?: Notice | null }
+type Notice = { title: string; start: string; end: string; allowed: string; banned: string; memo: string };
 interface Account { today: string; deposit: number; cash: number; stockValue: number; total: number; started: boolean; stocks: { id: number; name: string; link: string; qty: number; avg: number; cost: number; first: string | null; realized: number; last: { date: string; value: number } | null; value: number }[]; cashMoves: { id: number; date: string; amount: number; memo: string }[] }
 
 function Pills({ value, set, opts, labels }: { value: string; set: (v: string) => void; opts: string[]; labels: Record<string, string> }) {
@@ -106,6 +107,7 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
         <span className="muted small">총 {won(acc.total)}원 · <Chg now={acc.total} before={acc.deposit} /> 누적</span>
         <a className="btn small" href={`${H}/cafe?date=${day}`}>카페 이미지</a>
       </div>
+      <NoticeBox n={d.notice ?? null} />
 
       <section className="card scen">
         <div className="lab">이번 주 시나리오 <span className="muted small">{md(d.week, false)} 주</span></div>
@@ -261,6 +263,73 @@ function TradeForm({ date, trade, stocks, close, saved, toast }: { date: string;
         </div>
       </div>
     </div>
+  );
+}
+
+// ---------- 모의투자 공지: 일지 맨 위 상자 · 매매 적기 안내 · 설정에서 각자 적기 ----------
+const daysLeft = (end: string) => Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${todayKST()}T00:00:00Z`)) / 86400e3);
+function NoticeBox({ n }: { n: Notice | null }) {
+  const [fold, setFold] = useState(() => localStorage.getItem('mi_notice_fold') === '1');
+  const [hideAdd, setHideAdd] = useState(() => localStorage.getItem('mi_notice_add_hide') === '1');
+  if (!n) {
+    if (hideAdd) return null;
+    return (
+      <div className="nt-add">
+        <a href={`${H}/settings?notice`}>+ 모의투자 공지 적기</a>
+        <span className="muted small">기간 · 매매 가능/불가 종목을 적어 두면 여기 늘 보여요</span>
+        <span className="spacer" />
+        <button className="x" title="이 줄 숨기기 (설정에서 언제든 적을 수 있어요)" onClick={() => (localStorage.setItem('mi_notice_add_hide', '1'), setHideAdd(true))}>×</button>
+      </div>
+    );
+  }
+  const t = todayKST();
+  const left = n.end ? daysLeft(n.end) : null;
+  const dd = n.start && t < n.start ? `시작까지 ${daysLeft(n.start)}일` : left === null ? '' : left < 0 ? '끝남' : left === 0 ? 'D-DAY' : `D-${left}`;
+  const toggle = () => (localStorage.setItem('mi_notice_fold', fold ? '0' : '1'), setFold(!fold));
+  return (
+    <div className="nt">
+      <span className="nt-tag">공지</span>
+      <div className="nt-b">
+        <div className="nt-h">
+          {n.title || '모의투자'}{(n.start || n.end) && <span className="nt-p"> {n.start ? md(n.start, false) : ''} ~ {n.end ? md(n.end, false) : ''}</span>}
+          {dd && <span className="nt-dd">{dd}</span>}
+        </div>
+        {!fold && (n.allowed || n.banned) && (
+          <div className="nt-l">
+            {n.allowed && <><span className="muted small">매매 가능</span><span className="nt-ok">{n.allowed}</span></>}
+            {n.banned && <><span className="muted small" style={{ marginLeft: n.allowed ? 8 : 0 }}>매매 불가</span><span className="nt-no">{n.banned}</span></>}
+          </div>
+        )}
+        {!fold && n.memo && <div className="nt-m">{n.memo}</div>}
+      </div>
+      <div className="nt-r">
+        <a href={`${H}/settings?notice`}>고치기</a>
+        <button onClick={toggle}>{fold ? '펼치기 ▼' : '접기 ▲'}</button>
+      </div>
+    </div>
+  );
+}
+function NoticeSettings({ toast }: { toast: Toast }) {
+  const [f, setF] = useState<Notice | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => void mi<Notice | null>('/notice').then((n) => setF(n ?? { title: '', start: '', end: '', allowed: '', banned: '', memo: '' })).catch((e) => toast(e.message, true)), []);
+  useEffect(() => { if (f && location.hash.includes('notice')) ref.current?.scrollIntoView({ block: 'start' }); }, [!!f]);
+  if (!f) return null;
+  const save = () => mi('/notice', f).then(() => toast('공지를 저장했어요')).catch((e) => toast(e.message, true));
+  return (
+    <section className="card nt-set" id="mock-notice" ref={ref}>
+      <h3>모의투자 공지</h3>
+      <details className="e-auto-help"><summary>공지란?</summary><p className="muted small">카페 공지(기간 · 매매 가능/불가 종목)를 적어 두면 일지 맨 위에 늘 보임. 분기가 바뀌면 고쳐 적기, 다 비우면 공지가 안 보임.</p></details>
+      <div className="nt-g">
+        <label>제목</label><input className="text" placeholder="예: 1분기 모의투자" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+        <label>기간</label>
+        <div className="row"><input className="text" type="date" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /><span>~</span><input className="text" type="date" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></div>
+        <label>매매 가능</label><input className="text" placeholder="예: 코스피·코스닥 개별 종목" value={f.allowed} onChange={(e) => setF({ ...f, allowed: e.target.value })} />
+        <label>매매 불가</label><input className="text" placeholder="예: ETF 매수 금지" value={f.banned} onChange={(e) => setF({ ...f, banned: e.target.value })} />
+        <label>메모</label><input className="text" placeholder="예: ETF 매수 금지 · 하루 매매 3회까지" value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} />
+      </div>
+      <div className="row" style={{ marginTop: 12 }}><button className="btn primary" onClick={save}>저장</button></div>
+    </section>
   );
 }
 
@@ -585,6 +654,7 @@ export function SettingsPage({ toast, prefs, setPrefs }: { toast: Toast; prefs: 
   return (
     <div className="settings">
       <h2>설정</h2>
+      <NoticeSettings toast={toast} />
       {!EMBED && <section className="card">
         <h3>메뉴 켜고 끄기</h3>
         {([

@@ -141,6 +141,24 @@ async function setScheduleText(env: Env, date: string, body: unknown) {
   if (stmts.length) await env.DB.batch(stmts);
 }
 
+// ---------- 모의투자 공지 (각자 적기) ----------
+export type Notice = { title: string; start: string; end: string; allowed: string; banned: string; memo: string };
+export async function getNotice(env: Env): Promise<Notice | null> {
+  const n = await first(env, 'SELECT * FROM mock_notices WHERE id = 1', [], (r) => ({
+    title: String(r.title), start: String(r.start_date), end: String(r.end_date), allowed: String(r.allowed),
+    banned: String(r.banned), memo: String(r.memo),
+  }));
+  return n && (n.title || n.start || n.end || n.allowed || n.banned || n.memo) ? n : null;
+}
+export async function saveNotice(env: Env, b: Record<string, unknown>) {
+  const d = (x: unknown) => (isDate(x) ? String(x) : '');
+  const start = d(b.start), end = d(b.end);
+  if (start && end && start > end) throw new UserError('끝나는 날이 시작하는 날보다 빨라요.');
+  await run(env, `INSERT INTO mock_notices (id, title, start_date, end_date, allowed, banned, memo, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET title = excluded.title, start_date = excluded.start_date, end_date = excluded.end_date, allowed = excluded.allowed, banned = excluded.banned, memo = excluded.memo, updated_at = excluded.updated_at`,
+    [str(b.title, 60), start, end, str(b.allowed, 300), str(b.banned, 300), str(b.memo, 500), Date.now()]);
+}
+
 // ---------- 일지 ----------
 const MOODS = ['', 'fear', 'anxious', 'neutral', 'hope', 'greed'];
 export async function journalDay(env: Env, dateRaw: unknown) {
@@ -170,6 +188,7 @@ export async function journalDay(env: Env, dateRaw: unknown) {
     trades,
     scenario: sc ?? '',
     weekEvents,
+    notice: await getNotice(env),
     indices: idx.map((i) => ({ ...i, value: v.get(i.id) ?? null, prev: p.get(i.id) ?? null })),
     stocks: stocks.map((s) => ({ ...s, price: pr.get(s.id) ?? null })),
   };

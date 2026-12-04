@@ -400,3 +400,24 @@ tr.dragging .drag-handle { cursor: grabbing; color: var(--main); }
 .wk-ev-d { min-width: 92px; color: var(--muted); font-weight: 600; }
 .wk-ev-r.on .wk-ev-d { color: var(--main); }
 .text.sched { font-size: 14.5px; min-height: 44px; padding-top: 10px; padding-bottom: 10px; }
+
+/* 모의투자 공지 (2026-12): 일지 맨 위 상자 · 공지 적기 줄 · 매매 적기 안내 · 설정 칸 */
+.nt { display: flex; gap: 14px; align-items: flex-start; background: #FFF8E6; border: 1.5px solid #E9C46A; border-radius: 16px; padding: 13px 18px; margin-bottom: 12px; }
+.nt-tag { background: #D9930F; color: #fff; font-weight: 800; font-size: 12.5px; border-radius: 8px; padding: 3px 9px; white-space: nowrap; margin-top: 1px; }
+.nt-b { flex: 1; min-width: 0; }
+.nt-h { font-weight: 800; font-size: 16px; }
+.nt-p { font-weight: 700; }
+.nt-dd { color: #D9930F; margin-left: 8px; }
+.nt-l { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 7px; font-size: 13.5px; }
+.nt-ok { background: #E6F1EA; color: #0F5132; border-radius: 999px; padding: 2px 10px; font-weight: 700; }
+.nt-no { display: inline-flex; align-items: center; gap: 2px; background: #F8E3E1; color: #C8372D; border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 13.5px; }
+.nt-no .x { border: 0; background: none; color: #C8372D; cursor: pointer; padding: 0 0 0 2px; }
+.nt-m { margin-top: 7px; font-size: 13.5px; color: #5b6360; }
+.nt-r { display: flex; gap: 10px; align-items: center; white-space: nowrap; font-size: 13px; font-weight: 700; }
+.nt-r a { color: #9a7a2a; } .nt-r button { border: 0; background: none; color: #9a7a2a; font: inherit; cursor: pointer; padding: 0; }
+.nt-add { display: flex; gap: 10px; align-items: center; border: 1.5px dashed #E9C46A; border-radius: 14px; padding: 9px 16px; margin-bottom: 12px; background: #FFFCF3; }
+.nt-add a { color: #9a6c17; font-weight: 800; }
+.nt-add .x { border: 0; background: none; color: #b5aca3; cursor: pointer; font-size: 16px; }
+.nt-g { display: grid; grid-template-columns: 110px 1fr; gap: 10px 14px; align-items: center; }
+.nt-g > label { font-weight: 700; color: #5b6360; font-size: 14px; }
+.nt-g .row .text[type=date] { width: auto; }

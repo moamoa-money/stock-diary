@@ -51,6 +51,7 @@ export async function mockRoute(env: Env, path: string, method: string, b: B, q:
     if (path === '/stock') return (await M.stockDetail(env, q.get('id')));
     if (path === '/trades') return (await M.tradesAll(env));
     if (path === '/journal') return (await M.journalDay(env, q.get('date')));
+    if (path === '/notice') return (await M.getNotice(env));
     if (path === '/journals') return (await M.journalList(env, q.get('month')));
     if (path === '/calendar') return (await M.calendar(env, q.get('month')));
   } else {
@@ -61,6 +62,7 @@ export async function mockRoute(env: Env, path: string, method: string, b: B, q:
     if (path === '/trade') return ((await M.saveTrade(env, b), ok));
     if (path === '/trade/delete') return ((await M.delTrade(env, b.id), ok));
     if (path === '/journal') return ((await M.saveJournal(env, b), ok));
+    if (path === '/notice') return ((await M.saveNotice(env, b), ok));
     if (path === '/schedule') return ((await M.saveSchedule(env, b.date, b.schedule), ok));
   }
   return NONE;
