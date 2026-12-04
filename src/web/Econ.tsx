@@ -548,8 +548,8 @@ function ArticleBody({ a }: { a: Partial<Article> }) {
   if (!has && !a.thought) return <div className="e-athought"><span className="muted">아직 적은 내용이 없어요</span></div>;
   return (
     <div className="e-afields">
-      {FIELDS.map(([k, label]) => (a[k] ?? '').trim() ? <div key={k} className="e-af"><b>{label}</b><div>{a[k]}</div></div> : null)}
       {a.thought && <div className="e-af"><b>내 생각</b><div>{a.thought}</div></div>}
+      {FIELDS.map(([k, label]) => (a[k] ?? '').trim() ? <div key={k} className="e-af"><b>{label}</b><div>{a[k]}</div></div> : null)}
     </div>
   );
 }
@@ -631,7 +631,7 @@ function ArticleBox({ s, reload, toast }: { s: Study; reload: () => void; toast:
               <span className="muted small">{md(a.date, false)}</span> <b>{a.title}</b>{a.hit === 'o' && <span className="e-hit o">○</span>}{a.hit === 'x' && <span className="e-hit x">✕</span>}
               {a.keywords && a.keywords.split(',').map((k) => k.trim()).filter(Boolean).map((k) => <span key={k} className="e-kw">{k}</span>)}
               <button className="e-del" title="지우기" onClick={(e) => (e.stopPropagation(), del(a.id))}>×</button>
-              {(a.cause || a.thought) && <div className="e-athin">{a.cause || a.thought}</div>}
+              {(a.thought || a.cause) && <div className="e-athin">{a.thought || a.cause}</div>}
             </li>
           ))}
           {!s.articles.length && <li className="muted">아직 없어요</li>}
@@ -659,9 +659,14 @@ function ArticleBox({ s, reload, toast }: { s: Study; reload: () => void; toast:
             {f.url && <a className="btn small" href={f.url} target="_blank" rel="noreferrer">열기</a>}
           </div>
           <input className="text" style={{ marginTop: 6 }} placeholder="키워드, 쉼표로 (예: 금리, 고용, FOMC)" value={f.keywords ?? ''} onChange={(e) => edit({ ...f, keywords: e.target.value })} />
-          {FIELDS.map(([k, label, ph]) => (
-            <label key={k} className="e-blk e-flabel">{label}<textarea className="text" rows={2} placeholder={ph} value={f[k] ?? ''} onChange={(e) => edit({ ...f, [k]: e.target.value })} /></label>
-          ))}
+          <label className="e-blk e-flabel">내 생각<textarea className="text" rows={3} placeholder="이 기사를 보고 든 내 생각 (이것만 적어도 돼요)" value={f.thought ?? ''} onChange={(e) => edit({ ...f, thought: e.target.value })} /></label>
+          {/* 원인 · 시장의 해석 · 수혜주와 피해주는 자세히 쓰고 싶을 때만 (적은 칸만 저장 화면에 보임) */}
+          <details className="e-more" open={FIELDS.some(([k]) => (f[k] ?? '').trim())}>
+            <summary>자세히 쓰기 <span className="muted small">원인 · 시장의 해석 · 수혜주와 피해주</span></summary>
+            {FIELDS.map(([k, label, ph]) => (
+              <label key={k} className="e-blk e-flabel">{label}<textarea className="text" rows={2} placeholder={ph} value={f[k] ?? ''} onChange={(e) => edit({ ...f, [k]: e.target.value })} /></label>
+            ))}
+          </details>
           <div className="row" style={{ marginTop: 8 }}>
             <span className="muted small">{f.date && f.date !== s.today ? `${md(f.date)} 기사 고치는 중` : md(s.today)}</span>
             {f.id && <button className="btn ghost small" onClick={() => (setF(JSON.parse(saved ?? '{}')), setEditing(false))}>취소</button>}

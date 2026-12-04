@@ -52,6 +52,7 @@ export async function mockRoute(env: Env, path: string, method: string, b: B, q:
     if (path === '/trades') return (await M.tradesAll(env));
     if (path === '/journal') return (await M.journalDay(env, q.get('date')));
     if (path === '/notice') return (await M.getNotice(env));
+    if (path === '/month-text') return (await M.monthText(env, q.get('month')));
     if (path === '/journals') return (await M.journalList(env, q.get('month')));
     if (path === '/calendar') return (await M.calendar(env, q.get('month')));
   } else {

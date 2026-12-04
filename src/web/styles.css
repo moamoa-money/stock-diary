@@ -426,3 +426,38 @@ tr.dragging .drag-handle { cursor: grabbing; color: var(--main); }
 .nt-edit .nt-tag { display: inline-block; margin-bottom: 10px; }
 .nt-edit .text { background: #fff; }
 .nt-addbtn { border: 0; background: none; padding: 0; font: inherit; color: #9a6c17; font-weight: 800; cursor: pointer; }
+.nt-tag { background: #C8372D; }
+/* 큼직한 날짜 고르기 (공지 기간) */
+.dp { position: relative; }
+.dp-btn { width: auto; min-width: 190px; text-align: left; cursor: pointer; background: #fff; }
+.dp-btn.empty { color: #9a9f98; }
+.dp-pop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 340px; background: #fff; border: 1px solid #E3DFD4; border-radius: 16px; box-shadow: 0 14px 30px rgba(20,30,25,.18); padding: 14px; }
+.dp-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 17px; }
+.dp-h button, .dp-f button { border: 0; background: #F1EFE8; border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.dp-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.dp-w { text-align: center; font-size: 13px; color: #7d8580; font-weight: 700; padding: 4px 0; }
+.dp-d { height: 40px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 15.5px; cursor: pointer; color: var(--ink); }
+.dp-d:hover { background: #ECE9E0; }
+.dp-d.sun { color: #C8372D; }
+.dp-d.today { box-shadow: inset 0 0 0 1.5px #0F5132; }
+.dp-d.on { background: #0F5132; color: #fff; font-weight: 800; }
+.dp-f { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+/* 공지 상자 색 (2026-12-04 선생님 고름 '다'): 흰 바탕 + 왼쪽 빨간 띠 */
+.nt { background: #fff; border: 1px solid #EBDDD6; border-left: 6px solid #C8372D; }
+.nt-dd { color: #C8372D; }
+.nt-r a, .nt-r button { color: #9a6c5a; }
+.nt-add { border-color: #EBB7B1; background: #fff; }
+.nt-add a, .nt-addbtn { color: #B4483E; }
+/* 주간 매매 일지 양식 (2026-12): 시나리오 오를 때/내릴 때 · 이번 주 돌아보기 · 한 달 일지 복사 */
+.sc2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sc2 label { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+@media (max-width: 700px) { .sc2 { grid-template-columns: 1fr; } }
+.wr-st { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0 14px; }
+.wr-st > div { background: #fff; border: 1px solid #efebe2; border-radius: 12px; padding: 9px 13px; }
+.wr-st small { display: block; color: var(--muted); font-size: 12.5px; }
+.wr-st b { font-size: 17px; }
+.mcopy { display: inline-flex; align-items: center; gap: 8px; margin-right: 10px; }
+.mcopy select { width: auto; }
+/* 오늘의 경제 기사: 내 생각 먼저, 자세히 쓰기(원인·해석·수혜주)는 접어서 */
+.e-more { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.e-more summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--main); padding: 4px 0; }
