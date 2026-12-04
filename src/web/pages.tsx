@@ -107,7 +107,7 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
         <span className="muted small">총 {won(acc.total)}원 · <Chg now={acc.total} before={acc.deposit} /> 누적</span>
         <a className="btn small" href={`${H}/cafe?date=${day}`}>카페 이미지</a>
       </div>
-      <NoticeBox n={d.notice ?? null} />
+      <NoticeBox key={day} n0={d.notice ?? null} toast={toast} />
 
       <section className="card scen">
         <div className="lab">이번 주 시나리오 <span className="muted small">{md(d.week, false)} 주</span></div>
@@ -268,14 +268,17 @@ function TradeForm({ date, trade, stocks, close, saved, toast }: { date: string;
 
 // ---------- 모의투자 공지: 일지 맨 위 상자 · 매매 적기 안내 · 설정에서 각자 적기 ----------
 const daysLeft = (end: string) => Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${todayKST()}T00:00:00Z`)) / 86400e3);
-function NoticeBox({ n }: { n: Notice | null }) {
+function NoticeBox({ n0, toast }: { n0: Notice | null; toast: Toast }) {
+  const [n, setN] = useState(n0);
+  const [edit, setEdit] = useState(false); // 일지 화면에서 바로 적기·고치기 (설정까지 안 가도 됨)
   const [fold, setFold] = useState(() => localStorage.getItem('mi_notice_fold') === '1');
   const [hideAdd, setHideAdd] = useState(() => localStorage.getItem('mi_notice_add_hide') === '1');
+  if (edit) return <NoticeSettings inline toast={toast} onDone={(x) => (setN(x), setEdit(false))} onCancel={() => setEdit(false)} />;
   if (!n) {
     if (hideAdd) return null;
     return (
       <div className="nt-add">
-        <a href={`${H}/settings?notice`}>+ 모의투자 공지 적기</a>
+        <button className="nt-addbtn" onClick={() => setEdit(true)}>+ 모의투자 공지 적기</button>
         <span className="muted small">기간 · 매매 가능/불가 종목을 적어 두면 여기 늘 보여요</span>
         <span className="spacer" />
         <button className="x" title="이 줄 숨기기 (설정에서 언제든 적을 수 있어요)" onClick={() => (localStorage.setItem('mi_notice_add_hide', '1'), setHideAdd(true))}>×</button>
@@ -303,23 +306,26 @@ function NoticeBox({ n }: { n: Notice | null }) {
         {!fold && n.memo && <div className="nt-m">{n.memo}</div>}
       </div>
       <div className="nt-r">
-        <a href={`${H}/settings?notice`}>고치기</a>
+        <button onClick={() => setEdit(true)}>고치기</button>
         <button onClick={toggle}>{fold ? '펼치기 ▼' : '접기 ▲'}</button>
       </div>
     </div>
   );
 }
-function NoticeSettings({ toast }: { toast: Toast }) {
+function NoticeSettings({ toast, inline, onDone, onCancel }: { toast: Toast; inline?: boolean; onDone?: (n: Notice | null) => void; onCancel?: () => void }) {
   const [f, setF] = useState<Notice | null>(null);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => void mi<Notice | null>('/notice').then((n) => setF(n ?? { title: '', start: '', end: '', allowed: '', banned: '', memo: '' })).catch((e) => toast(e.message, true)), []);
   useEffect(() => { if (f && location.hash.includes('notice')) ref.current?.scrollIntoView({ block: 'start' }); }, [!!f]);
   if (!f) return null;
-  const save = () => mi('/notice', f).then(() => toast('공지를 저장했어요')).catch((e) => toast(e.message, true));
+  const save = () => mi('/notice', f).then(() => {
+    toast('공지를 저장했어요');
+    onDone?.(f.title || f.start || f.end || f.allowed || f.banned || f.memo ? f : null);
+  }).catch((e) => toast(e.message, true));
   return (
-    <section className="card nt-set" id="mock-notice" ref={ref}>
-      <h3>모의투자 공지</h3>
-      <details className="e-auto-help"><summary>공지란?</summary><p className="muted small">카페 공지(기간 · 매매 가능/불가 종목)를 적어 두면 일지 맨 위에 늘 보임. 분기가 바뀌면 고쳐 적기, 다 비우면 공지가 안 보임.</p></details>
+    <section className={inline ? 'nt nt-edit' : 'card nt-set'} id={inline ? undefined : 'mock-notice'} ref={ref}>
+      {inline ? <span className="nt-tag">공지</span> : <h3>모의투자 공지</h3>}
+      {inline ? null : <details className="e-auto-help"><summary>공지란?</summary><p className="muted small">카페 공지(기간 · 매매 가능/불가 종목)를 적어 두면 일지 맨 위에 늘 보임. 분기가 바뀌면 고쳐 적기, 다 비우면 공지가 안 보임.</p></details>}
       <div className="nt-g">
         <label>제목</label><input className="text" placeholder="예: 1분기 모의투자" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
         <label>기간</label>
@@ -328,7 +334,11 @@ function NoticeSettings({ toast }: { toast: Toast }) {
         <label>매매 불가</label><input className="text" placeholder="예: ETF 매수 금지" value={f.banned} onChange={(e) => setF({ ...f, banned: e.target.value })} />
         <label>메모</label><input className="text" placeholder="예: ETF 매수 금지 · 하루 매매 3회까지" value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} />
       </div>
-      <div className="row" style={{ marginTop: 12 }}><button className="btn primary" onClick={save}>저장</button></div>
+      <div className="row" style={{ marginTop: 12 }}>
+        <button className="btn primary" onClick={save}>저장</button>
+        {inline && <button className="btn" onClick={onCancel}>취소</button>}
+        {inline && <span className="muted small">다 비우고 저장하면 공지가 사라져요</span>}
+      </div>
     </section>
   );
 }
