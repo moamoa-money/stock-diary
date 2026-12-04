@@ -461,3 +461,6 @@ tr.dragging .drag-handle { cursor: grabbing; color: var(--main); }
 /* 오늘의 경제 기사: 내 생각 먼저, 자세히 쓰기(원인·해석·수혜주)는 접어서 */
 .e-more { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
 .e-more summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--main); padding: 4px 0; }
+/* 이번 주 돌아보기: 고른 판단·심리 표시 */
+.pill.on.o, .pill.on.keep { background: #0F5132; color: #fff; }
+.pill.on.x, .pill.on.shaken { background: #F8E3E1; color: var(--up); }
