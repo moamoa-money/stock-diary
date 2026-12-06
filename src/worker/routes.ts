@@ -48,6 +48,7 @@ export async function econRoute(env: Env, path: string, method: string, b: B, q:
 export async function mockRoute(env: Env, path: string, method: string, b: B, q: URLSearchParams): Promise<unknown> {
   if (method === 'GET') {
     if (path === '/account') return (await M.account(env));
+    if (path === '/prices/auto') return (await M.autoPrices(env, q.get('force') === '1'));
     if (path === '/stock') return (await M.stockDetail(env, q.get('id')));
     if (path === '/trades') return (await M.tradesAll(env));
     if (path === '/journal') return (await M.journalDay(env, q.get('date')));
