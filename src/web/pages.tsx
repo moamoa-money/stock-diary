@@ -113,6 +113,17 @@ function Pills({ value, set, opts, labels }: { value: string; set: (v: string) =
 }
 
 // ---------- 일지 ----------
+/** 이번 주 전체 일정: 이보다 많으면 '더 보기'로 펼침 */
+const WK_MAX = 3;
+/** 접혀 있을 땐 오늘부터 앞으로의 일정 WK_MAX개(남은 게 없으면 마지막 WK_MAX개), 펼치면 전부 — k는 원래 순서(같은 날 날짜 숨김용) */
+function wkShow<T extends { date: string }>(evs: T[], today: string, all: boolean) {
+  const list = evs.map((e, k) => ({ e, k }));
+  if (all || evs.length <= WK_MAX) return list;
+  const from = evs.findIndex((e) => e.date >= today);
+  const start = from < 0 ? evs.length - WK_MAX : Math.min(from, evs.length - WK_MAX);
+  return list.slice(start, start + WK_MAX);
+}
+
 export function JournalPage({ date, toast }: { date: string | null; toast: Toast }) {
   const [d, setD] = useState<Day | null>(null);
   const [acc, setAcc] = useState<Account | null>(null);
@@ -121,6 +132,7 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
   const [pv, setPv] = useState<Record<number, string>>({});
   const [saved, setSaved] = useState('');
   const [tradeOpen, setTradeOpen] = useState<Trade | 'new' | null>(null);
+  const [wkAll, setWkAll] = useState(false);
   const day = date ?? todayKST();
   const load = () =>
     Promise.all([mi<Day>(`/journal?date=${day}`), mi<Account>('/account')])
@@ -225,13 +237,16 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
           <textarea className="text sched" rows={1} placeholder="예: 미국 CPI 발표 (밤 9:30)" value={f.schedule} onChange={(e) => setF({ ...f, schedule: e.target.value })} />
           {!!d.weekEvents?.length && (
             <div className="wk-ev">
-              <div className="wk-ev-h">이번 주 전체 일정</div>
-              {d.weekEvents.map((e, k) => (
-                <a key={k} href={`${H}/?date=${e.date}`} className={`wk-ev-r ${e.date === d.date ? 'on' : ''} ${e.date < d.date ? 'past' : ''}`}>
-                  <span className="wk-ev-d">{k > 0 && d.weekEvents![k - 1].date === e.date ? '' : md(e.date)}</span>
+              <div className="wk-ev-h">이번 주 전체 일정<a className="wk-ev-cal" href={`${H}/calendar`}>달력에서 보기 →</a></div>
+              {wkShow(d.weekEvents, d.date, wkAll).map(({ e, k }) => (
+                <div key={k} className={`wk-ev-r ${e.date === d.date ? 'on' : ''} ${e.date < d.date ? 'past' : ''}`}>
+                  <span className="wk-ev-d">{k > 0 && d.weekEvents![k - 1].date === e.date && (wkAll || d.weekEvents!.length <= WK_MAX || wkShow(d.weekEvents!, d.date, false)[0].k !== k) ? '' : md(e.date)}</span>
                   <span>{e.title}</span>
-                </a>
+                </div>
               ))}
+              {d.weekEvents.length > WK_MAX && (
+                <button type="button" className="wk-ev-more" onClick={() => setWkAll(!wkAll)}>{wkAll ? '접기 ▲' : `전체 ${d.weekEvents.length}개 보기 ▼`}</button>
+              )}
             </div>
           )}
         </section>
