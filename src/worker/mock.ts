@@ -121,6 +121,7 @@ export async function saveStock(env: Env, b: Record<string, unknown>) {
     if (!(await canChangeCurrency(env, id, to))) throw new UserError('매매 기록이 있는 종목은 국내·해외를 바꿀 수 없어요. 새 종목으로 넣어 주세요.');
     const ticker = b.ticker === undefined ? undefined : cleanTicker(b.ticker);
     await run(env, `UPDATE stocks SET name = ?, link = ?, currency = ?${ticker === undefined ? '' : ', ticker = ?'} WHERE id = ?`, [str(b.name, 60), str(b.link, 500), to, ...(ticker === undefined ? [] : [ticker]), id]);
+    if (ticker !== undefined) await setSetting(env, 'mock_auto_at', '0'); // 코드를 적으면 다음에 일지를 열 때 바로 불러오기
   } else await stockId(env, b.name, b.currency);
 }
 export async function hideStock(env: Env, id: unknown) {
