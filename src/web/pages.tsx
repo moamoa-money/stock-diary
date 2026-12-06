@@ -56,20 +56,48 @@ type HeldStock = { id: number; name: string; link: string; currency: Cur; ticker
 type Stop = { price: number; stage: 'base' | 'even' | 'trail' | 'manual'; high: number | null; hit: boolean };
 type StopRule = { enabled: boolean; loss: number; even: number; trailFrom: number; trailGap: number };
 /** 계좌: 국내(원) · 해외(달러) 따로. all = 원으로 바꾼 전체 (해외를 쓰는데 원/달러 값이 없으면 null) */
-interface Account { today: string; krw: Pocket; usd: Pocket; usesUSD: boolean; fx: { value: number; date: string } | null; all: { deposit: number; total: number } | null; started: boolean; stocks: HeldStock[]; cashMoves: { id: number; date: string; amount: number; memo: string; currency: Cur }[]; stopRule: StopRule }
+interface Account { today: string; krw: Pocket; usd: Pocket; usesUSD: boolean; fx: { value: number; date: string } | null; all: { deposit: number; total: number } | null; started: boolean; stocks: HeldStock[]; cashMoves: { id: number; date: string; amount: number; memo: string; currency: Cur }[]; stopRule: StopRule; bench: { KRW: Bench | null; USD: Bench | null; usdName: string } }
+type Bench = { name: string; base: { date: string; value: number }; now: { date: string; value: number } };
 const pocketOf = (a: Account, c: Cur) => (c === 'USD' ? a.usd : a.krw);
 /** 손절선 단계 글자 */
 const stageText = (st: Stop, r: StopRule, c: Cur) =>
-  st.stage === 'manual' ? '직접 적음' : st.stage === 'even' ? `본전 지키기 (+${r.even}% 넘음)` : st.stage === 'trail' ? `따라 올리는 중 · 최고 ${px(st.high ?? 0, c)}` : `기본 −${r.loss}%`;
+  st.stage === 'manual' ? '직접 적음' : st.stage === 'even' ? `산 가격으로 올림 (+${r.even}% 넘음)` : st.stage === 'trail' ? `따라 올리는 중 · 최고 ${px(st.high ?? 0, c)}` : `기본 −${r.loss}%`;
+
+/** 내 계좌 수익률 − 같은 기간 지수 수익률 (%p) */
+const benchGap = (pk: Pocket, b: Bench) => ((pk.total - pk.deposit) / pk.deposit - (b.now.value - b.base.value) / b.base.value) * 100;
+function Gap({ v }: { v: number }) {
+  const r = Math.round(v * 100) / 100;
+  return <span className={r > 0 ? 'up' : r < 0 ? 'down' : 'muted'}>{r > 0 ? '+' : r < 0 ? '−' : '±'}{Math.abs(r).toFixed(2)}%p</span>;
+}
+/** 계좌 한 줄 옆 '코스피 대비 +3.10%p' */
+function BenchMini({ a, c }: { a: Account; c: Cur }) {
+  const b = a.bench?.[c];
+  const pk = pocketOf(a, c);
+  if (!b || !pk.deposit) return null;
+  return <span className="bench-mini">{b.name} 대비 <Gap v={benchGap(pk, b)} /></span>;
+}
+/** 보유 종목 계좌 칸 아래 '같은 기간 코스피 ▲1.10% · 코스피 대비 +3.10%p' */
+function BenchLine({ a, c }: { a: Account; c: Cur }) {
+  const b = a.bench?.[c];
+  const pk = pocketOf(a, c);
+  if (!b || !pk.deposit) return null;
+  return (
+    <div className="bench-line">
+      <span>같은 기간 {b.name} <b><Chg now={b.now.value} before={b.base.value} /></b></span>
+      <span>{b.name} 대비 <b><Gap v={benchGap(pk, b)} /></b></span>
+      <span className="small">{fmt(b.base.value)} ({md(b.base.date, false)}) → {fmt(b.now.value)} ({md(b.now.date, false)})</span>
+    </div>
+  );
+}
 
 /** 누적 수익률 한 줄: 해외를 안 쓰면 예전 그대로, 쓰면 전체 · 국내 · 해외 */
 function AccLine({ a, withTotal = true }: { a: Account; withTotal?: boolean }) {
-  if (!a.usesUSD) return <span>{withTotal && <>총 <b>{won(a.krw.total)}원</b> · </>}<Chg now={a.krw.total} before={a.krw.deposit} /> 누적</span>;
+  if (!a.usesUSD) return <span>{withTotal && <>총 <b>{won(a.krw.total)}원</b> · </>}<Chg now={a.krw.total} before={a.krw.deposit} /> 누적 <BenchMini a={a} c="KRW" /></span>;
   return (
     <span className="acct">
       {a.all ? <span>전체 {withTotal && <b>{won(a.all.total)}원</b>} <b><Chg now={a.all.total} before={a.all.deposit} /></b></span> : <span title="시장 달력에 원/달러 값을 적으면 전체가 나와요">전체 —</span>}
-      {a.krw.deposit !== 0 && <span>국내 <b><Chg now={a.krw.total} before={a.krw.deposit} /></b></span>}
-      <span>해외 <b><Chg now={a.usd.total} before={a.usd.deposit} /></b></span>
+      {a.krw.deposit !== 0 && <span>국내 <b><Chg now={a.krw.total} before={a.krw.deposit} /></b> <BenchMini a={a} c="KRW" /></span>}
+      <span>해외 <b><Chg now={a.usd.total} before={a.usd.deposit} /></b> <BenchMini a={a} c="USD" /></span>
     </span>
   );
 }
@@ -598,6 +626,7 @@ export function HoldingsPage({ toast }: { toast: Toast }) {
             <div className="tile"><small>현금</small><b>{won(a.krw.cash)}</b></div>
             <div className="tile"><small>보유 종목</small><b>{held.length}개</b></div>
           </div>
+          <BenchLine a={a} c="KRW" />
         </section>
       ) : (
         <section className="card">
@@ -617,6 +646,7 @@ export function HoldingsPage({ toast }: { toast: Toast }) {
                 <div className="code">{c}</div>
                 <h4>{c === 'USD' ? '해외' : '국내'} 계좌 <span className="muted small">· 넣은 돈 {money(pocketOf(a, c).deposit, c)}</span></h4>
                 {pocketTiles(c)}
+                <BenchLine a={a} c={c} />
               </div>
             ))}
           </div>
@@ -937,6 +967,17 @@ export function SettingsPage({ toast, prefs, setPrefs }: { toast: Toast; prefs: 
         )}
       </section>
       <StopRuleSettings r0={a.stopRule} toast={toast} saved={load} />
+      {a.usesUSD && (
+        <section className="card">
+          <div className="row">
+            <h3 style={{ margin: 0 }}>지수 대비 수익률</h3>
+            <span className="spacer" />
+            <span className="muted small">해외 비교 지수</span>
+            <span className="seg">{(['S&P500', '나스닥'] as const).map((n) => <button key={n} className={a.bench.usdName === n ? 'on' : ''} onClick={() => a.bench.usdName !== n && call('/bench', { usd: n }, `해외 계좌를 ${n}와 비교해요`)}>{n}</button>)}</span>
+          </div>
+          <p className="muted small" style={{ margin: '6px 0 0' }}>국내 계좌는 코스피, 해외 계좌는 고른 지수와 비교 (처음 돈을 넣은 날 직전 장 종가부터)</p>
+        </section>
+      )}
       <EconSettings toast={toast} />
       <section className="card">
         <h3>종목</h3>
@@ -994,7 +1035,7 @@ function StopRuleSettings({ r0, toast, saved }: { r0: StopRule; toast: Toast; sa
       <details className="e-auto-help"><summary>손절 규칙이란?</summary><p className="muted small">산 가격(평균 매수가) 기준. 오를수록 손절선이 따라 올라가고, 한 번 올라간 손절선은 내려오지 않음. 종가가 손절선 아래면 보유 종목·일지에 알림(앱이 대신 팔지는 않음). 종목마다 손절가를 직접 적을 수도 있음(보유 종목 표의 ✎). 단계를 안 쓰려면 0.</p></details>
       <div className={`stop-rule ${r.enabled ? '' : 'off'}`}>
         <div><small>① 손절</small>산 가격보다 {box('loss', '−')} 떨어지면 팔기</div>
-        <div><small>② 본전 지키기</small>{box('even', '+')} 오르면 손절선을 산 가격으로</div>
+        <div><small>② 손절선 올리기</small>{box('even', '+')} 오르면 손절선을 산 가격으로</div>
         <div><small>③ 따라 올리기</small>{box('trailFrom', '+')} 부터 최고가에서 {box('trailGap', '−')}</div>
       </div>
       {r.enabled && <div className="row" style={{ marginTop: 10 }}><span className="spacer" /><button className="btn primary" onClick={() => void save()}>저장</button></div>}

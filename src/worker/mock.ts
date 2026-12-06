@@ -45,7 +45,7 @@ export async function saveStopRule(env: Env, b: Record<string, unknown>) {
     return n;
   };
   const loss = p(b.loss, '손절', 0.1, 99);
-  const even = p(b.even, '본전 지키기', 0, 1000);
+  const even = p(b.even, '손절선 올리기', 0, 1000);
   const trailFrom = p(b.trailFrom, '따라 올리기 시작', 0, 1000);
   const trailGap = p(b.trailGap, '최고가에서', 0.1, 99);
   await run(
@@ -78,6 +78,26 @@ const stopOf = (rule: StopRule, avg: number, manual: number | null, high: number
   }
   return { price, stage, high, hit: last != null && last <= price };
 };
+
+// ---------- 지수 대비 수익률: 국내 = 코스피, 해외 = S&P500(또는 나스닥) ----------
+const BENCH_NAMES: Record<string, string[]> = { 코스피: ['코스피', 'KOSPI'], 'S&P500': ['S&P500', 'S&P 500', 'SP500'], 나스닥: ['나스닥', 'NASDAQ', '나스닥종합'] };
+export const benchUsd = async (env: Env) => ((await getSetting(env, 'mock_bench_usd')) === '나스닥' ? '나스닥' : 'S&P500');
+export async function saveBench(env: Env, b: Record<string, unknown>) {
+  await setSetting(env, 'mock_bench_usd', b.usd === '나스닥' ? '나스닥' : 'S&P500');
+}
+type Bench = { name: string; base: { date: string; value: number }; now: { date: string; value: number } };
+/** 기준 = 그 계좌에 처음 돈을 넣은 날 직전 장 종가, 지금 = 가장 최근 값 (시장 달력 econ_values) */
+async function benchOf(env: Env, name: string, start: string | null): Promise<Bench | null> {
+  if (!start) return null;
+  const names = BENCH_NAMES[name];
+  const q = `SELECT v.date, v.value FROM econ_values v JOIN econ_items i ON i.id = v.item_id WHERE i.name IN (${names.map(() => '?').join(',')})`;
+  const pick = (r: Record<string, unknown>) => ({ date: String(r.date), value: Number(r.value) });
+  const [base, now] = await Promise.all([
+    first(env, `${q} AND v.date < ? ORDER BY v.date DESC LIMIT 1`, [...names, start], pick),
+    first(env, `${q} ORDER BY v.date DESC LIMIT 1`, names, pick),
+  ]);
+  return base && now && base.value > 0 ? { name, base, now } : null;
+}
 
 export async function account(env: Env) {
   const [stocks, trades, cash, lastPrices, fx] = await Promise.all([
@@ -137,7 +157,10 @@ export async function account(env: Env) {
   const usesUSD = cash.some((c) => c.currency === 'USD') || trades.some((t) => curOf.get(t.stockId) === 'USD');
   // 전체(원): 해외를 안 쓰면 국내 그대로, 쓰면 원/달러 값이 있을 때만 (없으면 null → 화면에서 안내)
   const all_ = !usesUSD ? { deposit: P.KRW.deposit, total: P.KRW.total } : fx ? { deposit: P.KRW.deposit + P.USD.deposit * fx.value, total: P.KRW.total + P.USD.total * fx.value } : null;
-  return { today: today(), krw: P.KRW, usd: P.USD, usesUSD, fx, all: all_, stocks: rows, cashMoves: cash, started: !!cash.length, stopRule: rule };
+  const startOf = (c: Cur) => cash.filter((m) => m.currency === c).map((m) => m.date).sort()[0] ?? null;
+  const usdName = await benchUsd(env);
+  const [bKrw, bUsd] = await Promise.all([benchOf(env, '코스피', startOf('KRW')), usesUSD ? benchOf(env, usdName, startOf('USD')) : Promise.resolve(null)]);
+  return { today: today(), krw: P.KRW, usd: P.USD, usesUSD, fx, all: all_, stocks: rows, cashMoves: cash, started: !!cash.length, stopRule: rule, bench: { KRW: bKrw, USD: bUsd, usdName } };
 }
 
 /** 수익률 글자 (한 달 일지·카페 글용) */
@@ -456,6 +479,16 @@ export async function monthText(env: Env, monthRaw: unknown) {
       if (acc.all) L.push(`누적 전체(원/달러 ${wonK(acc.fx!.value)}원 기준): ${wonK(acc.all.deposit)}원 → ${wonK(acc.all.total)}원 (${pct(acc.all.total, acc.all.deposit)})`);
       if (acc.krw.deposit) L.push(`국내 계좌: ${wonK(acc.krw.deposit)}원 → ${wonK(acc.krw.total)}원 (${pct(acc.krw.total, acc.krw.deposit)})`);
       L.push(`해외 계좌: $${usdK(acc.usd.deposit)} → $${usdK(acc.usd.total)} (${pct(acc.usd.total, acc.usd.deposit)})`);
+    }
+    // 같은 기간 지수와 비교
+    const mdS = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+    for (const [c, pk, label] of [['KRW', acc.krw, '국내'], ['USD', acc.usd, '해외']] as const) {
+      const b = acc.bench[c];
+      if (!b || !pk.deposit) continue;
+      const mine = ((pk.total - pk.deposit) / pk.deposit) * 100;
+      const idx = ((b.now.value - b.base.value) / b.base.value) * 100;
+      const d = mine - idx;
+      L.push(`같은 기간 ${b.name}: ${pct(b.now.value, b.base.value)} (${mdS(b.base.date)} → ${mdS(b.now.date)}) · ${acc.usesUSD ? `${label} 계좌` : '내 계좌'}는 ${b.name} 대비 ${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)}%p`);
     }
   }
   const checked = ts.filter((t) => t.expect && t.actual);
