@@ -277,7 +277,7 @@ export async function journalDay(env: Env, dateRaw: unknown) {
     first(env, 'SELECT body, up, down FROM scenarios WHERE week = ?', [weekOf(date)], (r) => ({ body: String(r.body), up: String(r.up ?? ''), down: String(r.down ?? '') })),
     indexItems(env),
     all(env, 'SELECT item_id, value FROM econ_values WHERE date = ?', [date], (r) => [Number(r.item_id), Number(r.value)] as const),
-    all(env, 'SELECT v.item_id, v.value FROM econ_values v JOIN (SELECT item_id, MAX(date) d FROM econ_values WHERE date < ? GROUP BY item_id) m ON m.item_id = v.item_id AND m.d = v.date', [date], (r) => [Number(r.item_id), Number(r.value)] as const),
+    all(env, 'SELECT v.item_id, v.value, v.date FROM econ_values v JOIN (SELECT item_id, MAX(date) d FROM econ_values WHERE date < ? GROUP BY item_id) m ON m.item_id = v.item_id AND m.d = v.date', [date], (r) => [Number(r.item_id), { value: Number(r.value), date: String(r.date) }] as const),
     all(env, 'SELECT * FROM stocks WHERE hidden = 0 ORDER BY sort, id', [], toStock),
     all(env, 'SELECT stock_id, value, auto FROM prices WHERE date = ?', [date], (r) => [Number(r.stock_id), { value: Number(r.value), auto: Number(r.auto ?? 0) === 1 }] as const),
   ]);
@@ -300,7 +300,7 @@ export async function journalDay(env: Env, dateRaw: unknown) {
     review: await weekReview(env, weekOf(date)),
     weekEvents,
     notice: await getNotice(env),
-    indices: idx.map((i) => ({ ...i, value: v.get(i.id) ?? null, prev: p.get(i.id) ?? null })),
+    indices: idx.map((i) => ({ ...i, value: v.get(i.id) ?? null, prev: p.get(i.id)?.value ?? null, prevDate: p.get(i.id)?.date ?? null })),
     stocks: stocks.map((s) => ({ ...s, price: pr.get(s.id)?.value ?? null, auto: pr.get(s.id)?.auto ?? false })),
   };
 }

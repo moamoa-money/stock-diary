@@ -49,7 +49,7 @@ const MOODS = ['fear', 'anxious', 'neutral', 'hope', 'greed'];
 
 interface Trade { id: number; date: string; stockId: number; name: string; currency: Cur; side: 'buy' | 'sell'; qty: number; price: number; expect: string; actual: string; reason: string; mood: string }
 type Review = { week: string; end: string; holdNote: string; judge: string; mood: string; feedback: string; buys: number; sells: number; hit: number; checked: number };
-interface Day { date: string; week: string; journal: { schedule: string; plan: string; mood: string; moodNote: string; thought: string } | null; trades: Trade[]; scenario: string; scenarioUp?: string; scenarioDown?: string; review?: Review; indices: { id: number; name: string; link: string; value: number | null; prev: number | null }[]; stocks: { id: number; name: string; link: string; currency: Cur; ticker: string; price: number | null; auto: boolean }[]; weekEvents?: { date: string; title: string }[]; notice?: Notice | null }
+interface Day { date: string; week: string; journal: { schedule: string; plan: string; mood: string; moodNote: string; thought: string } | null; trades: Trade[]; scenario: string; scenarioUp?: string; scenarioDown?: string; review?: Review; indices: { id: number; name: string; link: string; value: number | null; prev: number | null; prevDate: string | null }[]; stocks: { id: number; name: string; link: string; currency: Cur; ticker: string; price: number | null; auto: boolean }[]; weekEvents?: { date: string; title: string }[]; notice?: Notice | null }
 type Notice = { title: string; start: string; end: string; allowed: string; banned: string; memo: string };
 type Pocket = { deposit: number; cash: number; stockValue: number; total: number };
 type HeldStock = { id: number; name: string; link: string; currency: Cur; ticker: string; qty: number; avg: number; cost: number; first: string | null; realized: number; last: { date: string; value: number } | null; value: number };
@@ -180,8 +180,8 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
           {d.indices.map((i) => (
             <label key={i.id} className="ib">
               <a href={naver(i)} target="_blank" rel="noreferrer" title="네이버 증권에서 보기">{i.name}</a>
-              <input className="text" inputMode="decimal" placeholder="—" value={iv[i.id] ?? ''} onChange={(e) => setIv({ ...iv, [i.id]: e.target.value })} />
-              {iv[i.id] && Number(iv[i.id].replace(/,/g, '')) ? <Chg now={Number(iv[i.id].replace(/,/g, ''))} before={i.prev} /> : <span className="muted small">&nbsp;</span>}
+              <input className="text" inputMode="decimal" placeholder={i.prev != null ? fmt(i.prev) : '—'} value={iv[i.id] ?? ''} onChange={(e) => setIv({ ...iv, [i.id]: e.target.value })} />
+              {iv[i.id] && Number(iv[i.id].replace(/,/g, '')) ? <Chg now={Number(iv[i.id].replace(/,/g, ''))} before={i.prev} /> : <span className="muted small">{i.prevDate ? `${md(i.prevDate, false)} 값` : '\u00a0'}</span>}
             </label>
           ))}
         </div>
