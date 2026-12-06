@@ -227,7 +227,7 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
             <div className="wk-ev">
               <div className="wk-ev-h">이번 주 전체 일정</div>
               {d.weekEvents.map((e, k) => (
-                <a key={k} href={`#/?date=${e.date}`} className={`wk-ev-r ${e.date === d.date ? 'on' : ''} ${e.date < d.date ? 'past' : ''}`}>
+                <a key={k} href={`${H}/?date=${e.date}`} className={`wk-ev-r ${e.date === d.date ? 'on' : ''} ${e.date < d.date ? 'past' : ''}`}>
                   <span className="wk-ev-d">{k > 0 && d.weekEvents![k - 1].date === e.date ? '' : md(e.date)}</span>
                   <span>{e.title}</span>
                 </a>
