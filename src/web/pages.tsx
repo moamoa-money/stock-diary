@@ -121,6 +121,20 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
     }
   };
   const held = acc.stocks.filter((s) => s.qty > 0 || d.stocks.some((x) => x.id === s.id));
+  const dropStock = async (s: HeldStock) => {
+    if (!confirm(`${s.name}을(를) 관심 종목에서 뺄까요? (설정 › 종목에서 같은 이름으로 다시 넣으면 돌아와요)`)) return;
+    try {
+      await mi('/stock/hide', { id: s.id });
+      setAcc(await mi<Account>('/account'));
+      setD({ ...d, stocks: d.stocks.filter((x) => x.id !== s.id) });
+      const { [s.id]: _drop, ...rest } = pv;
+      setPv(rest);
+      setSaved((v) => { try { const [a, b, c] = JSON.parse(v); delete c[s.id]; return JSON.stringify([a, b, c]); } catch { return v; } });
+      toast(`${s.name}을(를) 뺐어요`);
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
   const askCode = async (s: HeldStock) => {
     const t = prompt(s.currency === 'USD' ? `${s.name} 티커 (예: SPY)` : `${s.name} 종목코드 6자리 (네이버 증권에 나오는 숫자 · 예: KODEX 200 = 069500)`, s.ticker);
     if (t === null || !t.trim()) return;
@@ -252,6 +266,7 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
             <div className="idx">
               {held.map((s) => (
                 <label key={s.id} className="ib">
+                  {s.qty === 0 && <button className="ib-x" title="관심 종목에서 빼기" onClick={(e) => { e.preventDefault(); void dropStock(s); }}>×</button>}
                   <a href={naver(s)} target="_blank" rel="noreferrer" title="네이버 증권에서 보기">{s.name}</a>
                   <input className="text" inputMode="decimal" placeholder={s.currency === 'USD' ? '$ 현재가' : '현재가'} value={pv[s.id] ?? ''} onChange={(e) => setPv({ ...pv, [s.id]: e.target.value })} />
                   {d.stocks.find((x) => x.id === s.id)?.auto && String(d.stocks.find((x) => x.id === s.id)?.price ?? '') === (pv[s.id] ?? '') && <span className="muted small" title="장 끝난 값을 저절로 불러왔어요">자동</span>}

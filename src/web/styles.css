@@ -496,3 +496,6 @@ tr.dragging .drag-handle { cursor: grabbing; color: var(--main); }
 
 /* 일지: 코드 없는 종목 안내 */
 .code-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; padding: 10px 12px; border: 1px dashed var(--up); border-radius: 12px; background: #fff; font-size: 14px; }
+.ib { position: relative; }
+.ib-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; color: var(--muted); font-size: 15px; line-height: 1; padding: 2px 4px; cursor: pointer; border-radius: 6px; }
+.ib-x:hover { color: var(--ink); background: #f0ede5; }
