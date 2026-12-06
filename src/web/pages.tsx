@@ -121,6 +121,19 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
     }
   };
   const held = acc.stocks.filter((s) => s.qty > 0 || d.stocks.some((x) => x.id === s.id));
+  const askCode = async (s: HeldStock) => {
+    const t = prompt(s.currency === 'USD' ? `${s.name} 티커 (예: SPY)` : `${s.name} 종목코드 6자리 (네이버 증권에 나오는 숫자 · 예: KODEX 200 = 069500)`, s.ticker);
+    if (t === null || !t.trim()) return;
+    try {
+      await mi('/stock', { id: s.id, name: s.name, link: s.link, ticker: t });
+      await mi('/prices/auto').catch(() => {});
+      if (dirty) setAcc(await mi<Account>('/account'));
+      else await load();
+      toast(`${s.name} 코드를 적었어요. 장이 끝난 날의 종가가 저절로 채워져요`);
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
   const go = (k: number) => (location.hash = `${H}/?date=${addDay(day, k)}`);
   return (
     <div className="journal">
@@ -228,6 +241,14 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
         {d.stocks.length > 0 && (
           <div className="pricebox">
             <div className="lab">보유·관심 종목 오늘 값 <span className="muted small">(가진 종목은 장이 끝난 뒤 저절로 채워져요 · 직접 적어도 돼요)</span></div>
+            {held.some((s) => s.qty > 0 && !canAuto(s)) && (
+              <div className="code-ask">
+                <span>종가를 저절로 불러오려면 <b>종목코드</b>를 한 번 적어 주세요 <span className="muted small">(국내 6자리 · 해외 티커)</span></span>
+                {held.filter((s) => s.qty > 0 && !canAuto(s)).map((s) => (
+                  <button key={s.id} className="btn small" onClick={() => void askCode(s)}>{s.name} 코드 적기</button>
+                ))}
+              </div>
+            )}
             <div className="idx">
               {held.map((s) => (
                 <label key={s.id} className="ib">
