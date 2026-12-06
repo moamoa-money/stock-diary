@@ -64,6 +64,7 @@ export async function mockRoute(env: Env, path: string, method: string, b: B, q:
     if (path === '/bench') return ((await M.saveBench(env, b), ok));
     if (path === '/stock/stop') return ((await M.saveStockStop(env, b), ok));
     if (path === '/stock/hide') return ((await M.hideStock(env, b.id), ok));
+    if (path === '/watch') return await M.addWatch(env, b);
     if (path === '/trade') return ((await M.saveTrade(env, b), ok));
     if (path === '/trade/delete') return ((await M.delTrade(env, b.id), ok));
     if (path === '/journal') return ((await M.saveJournal(env, b), ok));

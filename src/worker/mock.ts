@@ -26,8 +26,8 @@ const toTrade = (r: Record<string, unknown>): Trade => ({ id: Number(r.id), date
 // ---------- 계좌: 보유 종목 · 현금 · 평가금액 (국내 = 원, 해외 = 달러 따로) ----------
 export type Cur = 'KRW' | 'USD';
 const cur = (v: unknown): Cur => (v === 'USD' ? 'USD' : 'KRW');
-type Stock = { id: number; name: string; link: string; currency: Cur; ticker: string };
-const toStock = (r: Record<string, unknown>): Stock => ({ id: Number(r.id), name: String(r.name), link: String(r.link ?? ''), currency: cur(r.currency), ticker: String(r.ticker ?? '') });
+type Stock = { id: number; name: string; link: string; currency: Cur; ticker: string; watchFrom: string | null };
+const toStock = (r: Record<string, unknown>): Stock => ({ id: Number(r.id), name: String(r.name), link: String(r.link ?? ''), currency: cur(r.currency), ticker: String(r.ticker ?? ''), watchFrom: r.watch_from ? String(r.watch_from) : null });
 type Pocket = { deposit: number; cash: number; stockValue: number; total: number };
 /** 원/달러 마지막 값 (시장 달력) — 해외 계좌를 원으로 바꿔 전체를 대략 보여 줄 때만 씀 */
 export const fxRate = (env: Env) =>
@@ -143,13 +143,22 @@ export async function account(env: Env) {
     for (const p of await all(env, `SELECT stock_id, date, value FROM prices WHERE date >= ? AND stock_id IN (${heldIds.map(() => '?').join(',')})`, [minFirst, ...heldIds], (r) => ({ id: Number(r.stock_id), date: String(r.date), value: Number(r.value) })))
       if (p.date >= hold.get(p.id)!.first! && p.value > (highs.get(p.id) ?? 0)) highs.set(p.id, p.value);
   }
+  // 관심 종목(지금 안 가진 종목): 넣은 날(없으면 처음 불러온 날) 이후 첫 종가 = 기준값
+  const watchIds = stocks.filter((s) => !(hold.get(s.id)?.qty)).map((s) => s.id);
+  const watchBase = new Map<number, { date: string; value: number }>();
+  if (watchIds.length) {
+    const fromOf = new Map(stocks.map((s) => [s.id, s.watchFrom ?? ''] as const));
+    for (const p of await all(env, `SELECT stock_id, date, value FROM prices WHERE stock_id IN (${watchIds.map(() => '?').join(',')}) ORDER BY date`, watchIds, (r) => ({ id: Number(r.stock_id), date: String(r.date), value: Number(r.value) })))
+      if (!watchBase.has(p.id) && p.date >= fromOf.get(p.id)!) watchBase.set(p.id, { date: p.date, value: p.value });
+  }
   const rows = stocks.map((s) => {
     const h = hold.get(s.id) ?? { qty: 0, cost: 0, first: null, realized: 0 };
     const last = lp.get(s.id) ?? null;
     const avg = h.qty > 0 ? h.cost / h.qty : 0;
     const now = last?.value ?? avg;
     const stop = h.qty > 0 ? stopOf(rule, avg, manualStop.get(s.id) ?? null, highs.get(s.id) ?? null, last && h.first && last.date >= h.first ? last.value : null) : null;
-    return { ...s, qty: h.qty, avg, cost: h.cost, first: h.first, realized: h.realized, last, value: h.qty * now, stop };
+    const watch = h.qty > 0 ? null : { from: s.watchFrom, base: watchBase.get(s.id) ?? null, traded: hold.has(s.id) };
+    return { ...s, qty: h.qty, avg, cost: h.cost, first: h.first, realized: h.realized, last, value: h.qty * now, stop, watch };
   });
   for (const r of rows) P[r.currency].stockValue += r.value;
   for (const c of ['KRW', 'USD'] as const) P[c].total = P[c].cash + P[c].stockValue;
@@ -201,9 +210,21 @@ export async function saveStock(env: Env, b: Record<string, unknown>) {
     const to = cur(b.currency ?? (await first(env, 'SELECT currency FROM stocks WHERE id = ?', [id], (r) => r.currency)));
     if (!(await canChangeCurrency(env, id, to))) throw new UserError('매매 기록이 있는 종목은 국내·해외를 바꿀 수 없어요. 새 종목으로 넣어 주세요.');
     const ticker = b.ticker === undefined ? undefined : cleanTicker(b.ticker);
-    await run(env, `UPDATE stocks SET name = ?, link = ?, currency = ?${ticker === undefined ? '' : ', ticker = ?'} WHERE id = ?`, [str(b.name, 60), str(b.link, 500), to, ...(ticker === undefined ? [] : [ticker]), id]);
+    const name = str(b.name, 60);
+    if (!name) throw new UserError('종목 이름을 적어 주세요.');
+    if (await first(env, 'SELECT 1 x FROM stocks WHERE name = ? AND id != ?', [name, id], (r) => r.x)) throw new UserError(`'${name}'은(는) 이미 있는 종목 이름이에요.`);
+    await run(env, `UPDATE stocks SET name = ?, link = ?, currency = ?${ticker === undefined ? '' : ', ticker = ?'} WHERE id = ?`, [name, str(b.link, 500), to, ...(ticker === undefined ? [] : [ticker]), id]);
     if (ticker !== undefined) await setSetting(env, 'mock_auto_at', '0'); // 코드를 적으면 다음에 일지를 열 때 바로 불러오기
   } else await stockId(env, b.name, b.currency);
+}
+/** 관심 종목 넣기: 이름·국내/해외·코드 → 오늘부터 지켜봄 (이미 있는 이름이면 다시 보이게 하고 오늘부터) */
+export async function addWatch(env: Env, b: Record<string, unknown>) {
+  const id = await stockId(env, b.name, b.currency);
+  const to = cur(b.currency);
+  if (!(await canChangeCurrency(env, id, to))) throw new UserError('매매 기록이 있는 종목은 국내·해외를 바꿀 수 없어요.');
+  await run(env, 'UPDATE stocks SET currency = ?, ticker = ?, watch_from = ? WHERE id = ?', [to, cleanTicker(b.ticker), today(), id]);
+  await setSetting(env, 'mock_auto_at', '0');
+  return { id };
 }
 export async function hideStock(env: Env, id: unknown) {
   await run(env, 'UPDATE stocks SET hidden = 1 WHERE id = ?', [Number(id)]);
@@ -231,8 +252,9 @@ export function yahooTickers(s: Pick<Stock, 'name' | 'link' | 'currency' | 'tick
     const x = t || s.name.trim().toUpperCase();
     return /^[A-Z][A-Z0-9.\-]{0,9}$/.test(x) ? [x.replace('.', '-')] : [];
   }
-  if (/^\d{6}\.(KS|KQ)$/.test(t)) return [t];
-  const code = /^\d{6}$/.test(t) ? t : (s.link.match(/(?:code=|\/item\/|\/stock\/|\/etf\/)(\d{6})/)?.[1] ?? '');
+  // 국내 코드: 숫자 6자리 또는 2024년부터 쓰는 영문 섞인 새 코드(예: 0271B0 — 첫 글자 숫자 + 숫자·영문 5자)
+  if (/^\d[0-9A-Z]{5}\.(KS|KQ)$/.test(t)) return [t];
+  const code = /^\d[0-9A-Z]{5}$/.test(t) ? t : (s.link.match(/(?:code=|\/item\/|\/stock\/|\/etf\/)(\d[0-9A-Z]{5})/)?.[1] ?? '');
   return code ? [`${code}.KS`, `${code}.KQ`] : [];
 }
 async function closes(ticker: string) {
@@ -262,11 +284,12 @@ export async function autoPrices(env: Env, force = false) {
   if (!force && Date.now() - last < 3600 * 1000) return { added: 0, skipped: true };
   await setSetting(env, 'mock_auto_at', String(Date.now()));
   const acc = await account(env);
-  const held = acc.stocks.filter((s) => s.qty > 0);
+  // 가진 종목 + 코드를 적은 관심 종목 (관심 종목은 넣기 전 한 달 치도 받아서 달력에서 바로 흐름을 봄)
+  const held = acc.stocks.filter((s) => s.qty > 0 || (s.watch && !s.watch.traded && s.ticker));
   let added = 0;
   const failed: string[] = [];
-  for (const s of held.slice(0, 30)) {
-    const from = s.first ?? today();
+  for (const s of held.slice(0, 40)) {
+    const from = s.qty > 0 ? (s.first ?? today()) : '0000-00-00'; // 관심 종목: 불러온 한 달 치 전부
     const tks = yahooTickers(s);
     if (!tks.length) continue;
     let bars: { date: string; close: number }[] | null = null;
@@ -564,12 +587,22 @@ export async function calendar(env: Env, monthRaw: unknown) {
     all(env, 'SELECT date, mood, thought, plan FROM journals WHERE date BETWEEN ? AND ?', [from, to], (r) => ({ date: String(r.date), mood: String(r.mood), hasNote: !!(String(r.thought) || String(r.plan)) })),
     all(env, 'SELECT date, title FROM econ_events WHERE date BETWEEN ? AND ? ORDER BY date, id', [from, to], (r) => ({ date: String(r.date), title: String(r.title) })),
   ]);
+  // 종목 종가(가진 종목·관심 종목): 달력에서 칩으로 켜서 흐름 보기
+  // 보유 = 지금 가진 종목, 관심 = 안 가진 종목 중 산 적 없거나 관심으로 다시 넣은 것 (다 판 종목은 뺌)
+  const acc = await account(env);
+  const stocks = acc.stocks
+    .filter((x) => x.qty > 0 || (x.watch && (!x.watch.traded || x.watchFrom)))
+    .map((x) => ({ id: x.id, name: x.name, currency: x.currency, kind: x.qty > 0 ? ('held' as const) : ('watch' as const) }));
+  const [sVals, sPrev] = await Promise.all([
+    all(env, 'SELECT stock_id, date, value FROM prices WHERE date BETWEEN ? AND ? ORDER BY date', [from, to], (r) => ({ id: Number(r.stock_id), date: String(r.date), value: Number(r.value) })),
+    all(env, 'SELECT p.stock_id, p.value FROM prices p JOIN (SELECT stock_id, MAX(date) d FROM prices WHERE date < ? GROUP BY stock_id) m ON m.stock_id = p.stock_id AND m.d = p.date', [from], (r) => ({ id: Number(r.stock_id), value: Number(r.value) })),
+  ]);
   // 일정은 증시 일정(econ_events)에서: 날짜마다 줄로 모음. 일정만 있는 날도 달력에 나오게
   const sched = new Map<string, string[]>();
   for (const e of evs) sched.set(e.date, [...(sched.get(e.date) ?? []), e.title]);
   const journals = js.map((x) => ({ ...x, schedule: (sched.get(x.date) ?? []).join('\n') }));
   for (const [date, list] of sched) if (!js.some((x) => x.date === date)) journals.push({ date, mood: '', hasNote: false, schedule: list.join('\n') });
-  return { today: t, month, indices: idx, values: vals, prev, trades, journals };
+  return { today: t, month, indices: idx, values: vals, prev, trades, journals, stocks, stockValues: sVals, stockPrev: sPrev };
 }
 
 /** 달력에서 일정만 적기 (그날 일지의 다른 칸은 그대로) */
