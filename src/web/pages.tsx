@@ -52,10 +52,15 @@ type Review = { week: string; end: string; holdNote: string; judge: string; mood
 interface Day { date: string; week: string; journal: { schedule: string; plan: string; mood: string; moodNote: string; thought: string } | null; trades: Trade[]; scenario: string; scenarioUp?: string; scenarioDown?: string; review?: Review; indices: { id: number; name: string; link: string; value: number | null; prev: number | null; prevDate: string | null }[]; stocks: { id: number; name: string; link: string; currency: Cur; ticker: string; price: number | null; auto: boolean }[]; weekEvents?: { date: string; title: string }[]; notice?: Notice | null }
 type Notice = { title: string; start: string; end: string; allowed: string; banned: string; memo: string };
 type Pocket = { deposit: number; cash: number; stockValue: number; total: number };
-type HeldStock = { id: number; name: string; link: string; currency: Cur; ticker: string; qty: number; avg: number; cost: number; first: string | null; realized: number; last: { date: string; value: number } | null; value: number };
+type HeldStock = { id: number; name: string; link: string; currency: Cur; ticker: string; qty: number; avg: number; cost: number; first: string | null; realized: number; last: { date: string; value: number } | null; value: number; stop: Stop | null };
+type Stop = { price: number; stage: 'base' | 'even' | 'trail' | 'manual'; high: number | null; hit: boolean };
+type StopRule = { enabled: boolean; loss: number; even: number; trailFrom: number; trailGap: number };
 /** 계좌: 국내(원) · 해외(달러) 따로. all = 원으로 바꾼 전체 (해외를 쓰는데 원/달러 값이 없으면 null) */
-interface Account { today: string; krw: Pocket; usd: Pocket; usesUSD: boolean; fx: { value: number; date: string } | null; all: { deposit: number; total: number } | null; started: boolean; stocks: HeldStock[]; cashMoves: { id: number; date: string; amount: number; memo: string; currency: Cur }[] }
+interface Account { today: string; krw: Pocket; usd: Pocket; usesUSD: boolean; fx: { value: number; date: string } | null; all: { deposit: number; total: number } | null; started: boolean; stocks: HeldStock[]; cashMoves: { id: number; date: string; amount: number; memo: string; currency: Cur }[]; stopRule: StopRule }
 const pocketOf = (a: Account, c: Cur) => (c === 'USD' ? a.usd : a.krw);
+/** 손절선 단계 글자 */
+const stageText = (st: Stop, r: StopRule, c: Cur) =>
+  st.stage === 'manual' ? '직접 적음' : st.stage === 'even' ? `본전 지키기 (+${r.even}% 넘음)` : st.stage === 'trail' ? `따라 올리는 중 · 최고 ${px(st.high ?? 0, c)}` : `기본 −${r.loss}%`;
 
 /** 누적 수익률 한 줄: 해외를 안 쓰면 예전 그대로, 쓰면 전체 · 국내 · 해외 */
 function AccLine({ a, withTotal = true }: { a: Account; withTotal?: boolean }) {
@@ -167,6 +172,15 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
         <a className="btn small" href={`${H}/cafe?date=${day}`}>카페 이미지</a>
       </div>
       <NoticeBox key={day} n0={d.notice ?? null} toast={toast} />
+      {acc.stocks.some((s) => s.stop?.hit) && (
+        <div className="stop-alert">
+          <b>손절선에 닿았어요</b>
+          {acc.stocks.filter((s) => s.stop?.hit).map((s) => (
+            <span key={s.id}>{s.name} · 종가 {money(s.last!.value, s.currency)} ≤ 손절선 {money(s.stop!.price, s.currency)} <span className="muted small">({md(s.last!.date, false)})</span></span>
+          ))}
+          <span className="muted small">규칙대로 팔지 정해서 매매를 적어 주세요</span>
+        </div>
+      )}
 
       <section className="card scen">
         <div className="lab">이번 주 시나리오 <span className="muted small">{md(d.week, false)} 주 · 이벤트별로 오르면/내리면 어떻게 될지</span></div>
@@ -512,6 +526,18 @@ export function HoldingsPage({ toast }: { toast: Toast }) {
   }, [sel]);
   if (!a) return <div className="loading">불러오는 중…</div>;
   const held = a.stocks.filter((s) => s.qty > 0);
+  const showStop = a.stopRule.enabled || held.some((s) => s.stop?.stage === 'manual');
+  const editStop = async (s: HeldStock) => {
+    const v = prompt(`${s.name} 손절가 직접 적기 (${s.currency === 'USD' ? '달러' : '원'} · 비우면 손절 규칙대로)`, s.stop?.stage === 'manual' ? String(s.stop.price) : '');
+    if (v === null) return;
+    try {
+      await mi('/stock/stop', { id: s.id, price: v });
+      setA(await mi<Account>('/account'));
+      toast(v.trim() ? '손절가를 적었어요' : '손절 규칙대로 돌아갔어요');
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
   const pocketTiles = (c: Cur) => {
     const pk = pocketOf(a, c);
     return (
@@ -530,26 +556,33 @@ export function HoldingsPage({ toast }: { toast: Toast }) {
     const value = rows.reduce((n, s) => n + s.value, 0);
     return (
       <table className={`tbl${a.usesUSD ? ' fixed' : ''}`}>
-        {a.usesUSD && <colgroup>{[15, 9, 11, 11, 12, 12, 9, 11, 10].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>}
-        <thead><tr><th>종목</th><th className="r">보유 수량</th><th className="r">평균 매수가</th><th className="r">현재가</th><th className="r">매수 금액</th><th className="r">평가금액</th><th className="r">수익률</th><th>비중</th><th>처음 산 날</th></tr></thead>
+        {a.usesUSD && <colgroup>{(showStop ? [13, 7, 10, 10, 11, 11, 8, 13, 9, 8] : [15, 9, 11, 11, 12, 12, 9, 11, 10]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>}
+        <thead><tr><th>종목</th><th className="r">보유 수량</th><th className="r">평균 매수가</th><th className="r">현재가</th><th className="r">매수 금액</th><th className="r">평가금액</th><th className="r">수익률</th>{showStop && <th className="r">손절선</th>}<th>비중</th><th>처음 산 날</th></tr></thead>
         <tbody>
           {rows.map((s) => {
             const w = pk.total ? (s.value / pk.total) * 100 : 0;
             return (
               <tr key={s.id} className={`click ${sel === s.id ? 'sel' : ''}`} onClick={() => setSel(s.id)}>
-                <td><b>{s.name}</b></td>
+                <td><b>{s.name}</b>{s.stop?.hit && <span className="stop-pill">손절선 닿음</span>}</td>
                 <td className="r">{fmt(s.qty)}</td>
                 <td className="r nw">{px(s.avg, c)}</td>
                 <td className="r nw">{s.last ? px(s.last.value, c) : '—'}{s.last && <div className="muted small">{md(s.last.date, false)}</div>}</td>
                 <td className="r nw">{money(s.cost, c)}</td>
                 <td className="r nw">{money(s.value, c)}</td>
                 <td className="r">{s.last ? <Chg now={s.last.value} before={s.avg} /> : '—'}</td>
+                {showStop && (
+                  <td className="r stop-cell" onClick={(e) => e.stopPropagation()}>
+                    {s.stop ? <span className="nw">{px(s.stop.price, c)}</span> : '—'}
+                    <button className="stop-edit" title="손절가 직접 적기" onClick={() => void editStop(s)}>✎</button>
+                    {s.stop && <span className={`stop-st ${s.stop.hit ? 'hit' : ''}`}>{s.stop.hit ? '종가가 손절선 아래' : stageText(s.stop, a.stopRule, c)}</span>}
+                  </td>
+                )}
                 <td className="nw"><span className="bar"><i style={{ width: `${Math.min(100, w)}%` }} /></span> {w.toFixed(0)}%</td>
                 <td className="muted">{md(s.first, false)}</td>
               </tr>
             );
           })}
-          <tr className="sum"><td>합계</td><td /><td /><td /><td className="r nw">{money(cost, c)}</td><td className="r nw">{money(value, c)}</td><td className="r"><Chg now={value} before={cost} /></td><td /><td /></tr>
+          <tr className="sum"><td>합계</td><td /><td /><td /><td className="r nw">{money(cost, c)}</td><td className="r nw">{money(value, c)}</td><td className="r"><Chg now={value} before={cost} /></td>{showStop && <td />}<td /><td /></tr>
         </tbody>
       </table>
     );
@@ -903,6 +936,7 @@ export function SettingsPage({ toast, prefs, setPrefs }: { toast: Toast; prefs: 
           </table>
         )}
       </section>
+      <StopRuleSettings r0={a.stopRule} toast={toast} saved={load} />
       <EconSettings toast={toast} />
       <section className="card">
         <h3>종목</h3>
@@ -931,6 +965,40 @@ export function SettingsPage({ toast, prefs, setPrefs }: { toast: Toast; prefs: 
         </div>
       </section>}
     </div>
+  );
+}
+function StopRuleSettings({ r0, toast, saved }: { r0: StopRule; toast: Toast; saved: () => void }) {
+  const [r, setR] = useState({ enabled: r0.enabled, loss: String(r0.loss), even: String(r0.even), trailFrom: String(r0.trailFrom), trailGap: String(r0.trailGap) });
+  const save = async (next = r) => {
+    try {
+      await mi('/stop-rule', next);
+      toast(next.enabled ? '손절 규칙을 저장했어요' : '손절 규칙을 껐어요');
+      saved();
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
+  const box = (k: 'loss' | 'even' | 'trailFrom' | 'trailGap', sign: string) => (
+    <span className="pct"><i>{sign}</i><input className="text" inputMode="decimal" disabled={!r.enabled} value={r[k]} onChange={(e) => setR({ ...r, [k]: e.target.value })} />%</span>
+  );
+  return (
+    <section className="card">
+      <div className="row">
+        <h3 style={{ margin: 0 }}>손절 규칙</h3>
+        <span className="spacer" />
+        <span className="seg">
+          <button className={r.enabled ? 'on' : ''} onClick={() => !r.enabled && (setR({ ...r, enabled: true }), void save({ ...r, enabled: true }))}>켜기</button>
+          <button className={!r.enabled ? 'on' : ''} onClick={() => r.enabled && (setR({ ...r, enabled: false }), void save({ ...r, enabled: false }))}>끄기</button>
+        </span>
+      </div>
+      <details className="e-auto-help"><summary>손절 규칙이란?</summary><p className="muted small">산 가격(평균 매수가) 기준. 오를수록 손절선이 따라 올라가고, 한 번 올라간 손절선은 내려오지 않음. 종가가 손절선 아래면 보유 종목·일지에 알림(앱이 대신 팔지는 않음). 종목마다 손절가를 직접 적을 수도 있음(보유 종목 표의 ✎). 단계를 안 쓰려면 0.</p></details>
+      <div className={`stop-rule ${r.enabled ? '' : 'off'}`}>
+        <div><small>① 손절</small>산 가격보다 {box('loss', '−')} 떨어지면 팔기</div>
+        <div><small>② 본전 지키기</small>{box('even', '+')} 오르면 손절선을 산 가격으로</div>
+        <div><small>③ 따라 올리기</small>{box('trailFrom', '+')} 부터 최고가에서 {box('trailGap', '−')}</div>
+      </div>
+      {r.enabled && <div className="row" style={{ marginTop: 10 }}><span className="spacer" /><button className="btn primary" onClick={() => void save()}>저장</button></div>}
+    </section>
   );
 }
 function StockAdd({ add }: { add: (n: string) => void }) {

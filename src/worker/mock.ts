@@ -33,6 +33,52 @@ type Pocket = { deposit: number; cash: number; stockValue: number; total: number
 export const fxRate = (env: Env) =>
   first(env, "SELECT v.value, v.date FROM econ_values v JOIN econ_items i ON i.id = v.item_id WHERE i.name IN ('원/달러', '환율', '원달러', 'USD/KRW') ORDER BY v.date DESC LIMIT 1", [], (r) => ({ value: Number(r.value), date: String(r.date) }));
 
+// ---------- 손절 규칙 ----------
+export type StopRule = { enabled: boolean; loss: number; even: number; trailFrom: number; trailGap: number };
+const DEFAULT_RULE: StopRule = { enabled: false, loss: 7, even: 10, trailFrom: 20, trailGap: 10 };
+export const stopRule = async (env: Env): Promise<StopRule> =>
+  (await first(env, 'SELECT * FROM stop_rule WHERE id = 1', [], (r) => ({ enabled: Number(r.enabled) === 1, loss: Number(r.loss_pct), even: Number(r.even_pct), trailFrom: Number(r.trail_from_pct), trailGap: Number(r.trail_gap_pct) }))) ?? DEFAULT_RULE;
+export async function saveStopRule(env: Env, b: Record<string, unknown>) {
+  const p = (v: unknown, name: string, lo: number, hi: number) => {
+    const n = num(String(v ?? '').replace(/[%+−-]/g, ''));
+    if (n == null || n < lo || n > hi) throw new UserError(`${name} 숫자를 다시 적어 주세요.`);
+    return n;
+  };
+  const loss = p(b.loss, '손절', 0.1, 99);
+  const even = p(b.even, '본전 지키기', 0, 1000);
+  const trailFrom = p(b.trailFrom, '따라 올리기 시작', 0, 1000);
+  const trailGap = p(b.trailGap, '최고가에서', 0.1, 99);
+  await run(
+    env,
+    `INSERT INTO stop_rule (id, enabled, loss_pct, even_pct, trail_from_pct, trail_gap_pct, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled, loss_pct = excluded.loss_pct, even_pct = excluded.even_pct, trail_from_pct = excluded.trail_from_pct, trail_gap_pct = excluded.trail_gap_pct, updated_at = excluded.updated_at`,
+    [b.enabled ? 1 : 0, loss, even, trailFrom, trailGap, Date.now()],
+  );
+}
+export async function saveStockStop(env: Env, b: Record<string, unknown>) {
+  const raw = String(b.price ?? '').trim();
+  const price = raw ? num(raw) : null;
+  if (raw && (price == null || price <= 0)) throw new UserError('손절가를 숫자로 적어 주세요. 비우면 규칙대로 돌아가요.');
+  await run(env, 'UPDATE stocks SET stop_price = ? WHERE id = ?', [price, Number(b.id)]);
+}
+export type Stop = { price: number; stage: 'base' | 'even' | 'trail' | 'manual'; high: number | null; hit: boolean };
+/** 손절선: 직접 적은 값이 있으면 그것, 아니면 규칙(산 가격 기준, 산 뒤 최고 종가로 단계 판단 — 한 번 올라간 선은 안 내려옴) */
+const stopOf = (rule: StopRule, avg: number, manual: number | null, high: number | null, last: number | null): Stop | null => {
+  if (!(avg > 0)) return null;
+  let price: number;
+  let stage: Stop['stage'];
+  if (manual) (price = manual), (stage = 'manual');
+  else if (!rule.enabled) return null;
+  else {
+    price = avg * (1 - rule.loss / 100);
+    stage = 'base';
+    const h = high ?? 0;
+    if (rule.even > 0 && h >= avg * (1 + rule.even / 100) && avg > price) (price = avg), (stage = 'even');
+    if (rule.trailFrom > 0 && h >= avg * (1 + rule.trailFrom / 100) && h * (1 - rule.trailGap / 100) > price) (price = h * (1 - rule.trailGap / 100)), (stage = 'trail');
+  }
+  return { price, stage, high, hit: last != null && last <= price };
+};
+
 export async function account(env: Env) {
   const [stocks, trades, cash, lastPrices, fx] = await Promise.all([
     all(env, 'SELECT * FROM stocks WHERE hidden = 0 ORDER BY sort, id', [], toStock),
@@ -43,7 +89,9 @@ export async function account(env: Env) {
   ]);
   const lp = new Map(lastPrices);
   // 숨긴 종목도 매매 기록이 있으면 계좌 계산엔 넣어야 해서 통화는 전체 종목에서 찾음
-  const curOf = new Map((await all(env, 'SELECT id, currency FROM stocks', [], (r) => [Number(r.id), cur(r.currency)] as const)));
+  const allStocks = await all(env, 'SELECT id, currency, stop_price FROM stocks', [], (r) => ({ id: Number(r.id), currency: cur(r.currency), stop: r.stop_price == null ? null : Number(r.stop_price) }));
+  const curOf = new Map(allStocks.map((x) => [x.id, x.currency] as const));
+  const manualStop = new Map(allStocks.map((x) => [x.id, x.stop] as const));
   const pk = (): Pocket => ({ deposit: 0, cash: 0, stockValue: 0, total: 0 });
   const P: Record<Cur, Pocket> = { KRW: pk(), USD: pk() };
   for (const c of cash) (P[c.currency].deposit += c.amount), (P[c.currency].cash += c.amount);
@@ -66,12 +114,22 @@ export async function account(env: Env) {
     }
     hold.set(t.stockId, h);
   }
+  // 손절선: 산 뒤(처음 산 날부터) 가장 높았던 종가
+  const rule = await stopRule(env);
+  const heldIds = [...hold].filter(([, h]) => h.qty > 0 && h.first).map(([id]) => id);
+  const highs = new Map<number, number>();
+  if (heldIds.length) {
+    const minFirst = heldIds.map((id) => hold.get(id)!.first!).sort()[0];
+    for (const p of await all(env, `SELECT stock_id, date, value FROM prices WHERE date >= ? AND stock_id IN (${heldIds.map(() => '?').join(',')})`, [minFirst, ...heldIds], (r) => ({ id: Number(r.stock_id), date: String(r.date), value: Number(r.value) })))
+      if (p.date >= hold.get(p.id)!.first! && p.value > (highs.get(p.id) ?? 0)) highs.set(p.id, p.value);
+  }
   const rows = stocks.map((s) => {
     const h = hold.get(s.id) ?? { qty: 0, cost: 0, first: null, realized: 0 };
     const last = lp.get(s.id) ?? null;
     const avg = h.qty > 0 ? h.cost / h.qty : 0;
     const now = last?.value ?? avg;
-    return { ...s, qty: h.qty, avg, cost: h.cost, first: h.first, realized: h.realized, last, value: h.qty * now };
+    const stop = h.qty > 0 ? stopOf(rule, avg, manualStop.get(s.id) ?? null, highs.get(s.id) ?? null, last && h.first && last.date >= h.first ? last.value : null) : null;
+    return { ...s, qty: h.qty, avg, cost: h.cost, first: h.first, realized: h.realized, last, value: h.qty * now, stop };
   });
   for (const r of rows) P[r.currency].stockValue += r.value;
   for (const c of ['KRW', 'USD'] as const) P[c].total = P[c].cash + P[c].stockValue;
@@ -79,7 +137,7 @@ export async function account(env: Env) {
   const usesUSD = cash.some((c) => c.currency === 'USD') || trades.some((t) => curOf.get(t.stockId) === 'USD');
   // 전체(원): 해외를 안 쓰면 국내 그대로, 쓰면 원/달러 값이 있을 때만 (없으면 null → 화면에서 안내)
   const all_ = !usesUSD ? { deposit: P.KRW.deposit, total: P.KRW.total } : fx ? { deposit: P.KRW.deposit + P.USD.deposit * fx.value, total: P.KRW.total + P.USD.total * fx.value } : null;
-  return { today: today(), krw: P.KRW, usd: P.USD, usesUSD, fx, all: all_, stocks: rows, cashMoves: cash, started: !!cash.length };
+  return { today: today(), krw: P.KRW, usd: P.USD, usesUSD, fx, all: all_, stocks: rows, cashMoves: cash, started: !!cash.length, stopRule: rule };
 }
 
 /** 수익률 글자 (한 달 일지·카페 글용) */
