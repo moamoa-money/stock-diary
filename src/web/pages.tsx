@@ -360,7 +360,7 @@ export function JournalPage({ date, toast }: { date: string | null; toast: Toast
                     return (
                       <>
                         <input className="text" inputMode="decimal" placeholder={ds?.prev != null ? fmt(ds.prev) : s.currency === 'USD' ? '$ 현재가' : '현재가'} value={pv[s.id] ?? ''} onChange={(e) => setPv({ ...pv, [s.id]: e.target.value })} />
-                        <span className="small">
+                        <span className="small" style={{ textAlign: 'right', paddingRight: 4 }}>
                           {pv[s.id] && now ? <Chg now={now} before={ds?.prev} /> : ds?.prevDate ? <span className="muted">{md(ds.prevDate, false)} <span className="chg-old"><Chg now={ds.prev!} before={ds.prev2} /></span></span> : ' '}
                         </span>
                         <span className="muted small">
