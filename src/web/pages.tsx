@@ -1063,6 +1063,29 @@ export function CafePage({ date, toast }: { date: string | null; toast: Toast })
             ) : <p className="cp muted" style={{ marginTop: 6 }}>관망</p>}
           </div>
           {d.journal?.thought && <div className="cf-box"><div className="cf-lab">그날의 생각</div><p className="cp">{d.journal.thought}</p></div>}
+          {d.review && (d.review.holdNote || d.review.feedback || d.review.judge || d.review.mood) && (
+            <div className="cf-box">
+              <div className="row">
+                <div className="cf-lab" style={{ margin: 0 }}>이번 주 돌아보기 <span className="cf-day">{md(d.review.week, false)} ~ {md(d.review.end, false)}</span></div>
+                <span className="spacer" />
+                <span className="cf-day">매수 {d.review.buys} · 매도 {d.review.sells}{d.review.checked ? ` · 예상 맞힘 ${d.review.hit}/${d.review.checked}` : ''}</span>
+              </div>
+              <div className="cf-two" style={{ marginTop: 8 }}>
+                <div>
+                  <div className="row cf-day" style={{ marginBottom: 3, minHeight: 24 }}>계좌 점검 · 보유·매도 결정의 근거</div>
+                  <p className="cp">{d.review.holdNote || <span className="muted">—</span>}</p>
+                </div>
+                <div>
+                  <div className="row" style={{ gap: 6, marginBottom: 3, minHeight: 24 }}>
+                    <span className="cf-day">피드백</span>
+                    {d.review.judge && <span className={`pill on ${d.review.judge}`}>{d.review.judge === 'o' ? '판단 맞음' : '판단 틀림'}</span>}
+                    {d.review.mood && <span className={`pill on ${d.review.mood}`}>{d.review.mood === 'keep' ? '심리 지킴' : '심리 흔들림'}</span>}
+                  </div>
+                  <p className="cp">{d.review.feedback || <span className="muted">—</span>}</p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </>
