@@ -3,6 +3,7 @@ import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api';
 import { Econ, useEconBadge } from './Econ';
+import { GuidePage } from './Guide';
 import { CafePage, CalendarPage, CollectPage, HoldingsPage, JournalPage, SettingsPage } from './pages';
 import './styles.css';
 
@@ -62,12 +63,13 @@ const MOCK = [
 
 // 업데이트 소식: 새 기능이 들어오면 한 번만 가운데 창으로 알림 (확인을 눌러야 닫힘). 새 소식이 생기면 NEWS.id를 바꾸고 줄만 고치기
 const NEWS = {
-  id: '2026-12-cafe-week',
+  id: '2026-12-week-next',
   lines: [
-    ['카페 이미지 › 한 주', "위쪽 [하루] [한 주]에서 '한 주'를 고르면 그 주 매매 · 날마다 적은 것 · 이번 주 돌아보기를 한 장으로 만들어요. 일주일에 한 번 올리는 분께."],
-    ['이번 주 돌아보기는 한 주 이미지에', '돌아보기는 한 주에 하나라, 하루 이미지에는 넣지 않고 한 주 이미지에만 나와요.'],
-    ['나눠 산 매매는 한 줄로', "같은 날 같은 종목을 여러 번 사고판 건 한 줄로 묶어 '4번 나눠'처럼 보여요(수량은 합계, 가격은 평균). 사유는 매매 아래 줄에 크게."],
-    ['날짜는 큰 달력으로', '카페 이미지 · 매매 적기 · 돈 넣고 빼기의 날짜를 누르면 큰 달력이 펼쳐져요.'],
+    ['이번 주 돌아보기 · 다음 주 준비', "돌아보기에 '이번 주 시장 이슈' 칸이 생기고, 아래에 다음 주 일정(확인할 것 · 관전 포인트) · 다음 주 시나리오 · 실행 계획을 적어요. 적은 일정과 시나리오는 다음 주 일지에 그대로 나와요."],
+    ['일지는 저절로 저장', "쓰다가 손을 멈추면 1초 뒤 저장돼요. 아래 '일지 저장' 버튼 대신 '✓ 자동 저장됨'이 보여요."],
+    ['카페 이미지 › 한 주', "[한 주]를 고르면 그 주 매매 · 날마다 적은 것 · 돌아보기 · 다음 주 준비를 한 장으로. 같은 날 같은 종목을 나눠 산 건 '4번 나눠'처럼 한 줄로 묶어요."],
+    ['일지 항목 고르기', '모의투자 설정 맨 아래에서 안 쓰는 항목을 끄면 일지와 카페 이미지에서 사라져요. 적어 둔 내용은 그대로 남아요.'],
+    ['사용 설명서 탭', '위쪽 탭에서 언제든 열어 봐요. 새 기능은 그 안 맨 위 "업데이트 내용"에 모여 있어요.'],
   ],
 };
 function UpdateNews() {
@@ -109,6 +111,7 @@ function App() {
   // 예전 주소 → 새 주소
   const p0 = path === '/trades' ? '/collect' : path === '/study' ? '/econ/study' : path === '/study/notes' ? '/econ/notes' : path === '/real' ? '/econ' : path;
   const econ = p0.startsWith('/econ') && pf.study;
+  const solo = p0 === '/app-settings' || p0 === '/guide'; // 모의투자 작은 탭 없이 혼자 뜨는 화면
   let page: React.ReactNode;
   if (econ) page = <Econ sub={p0.split('/')[2] ?? ''} lecture={pf.lecture} toast={toast} />;
   else if (p0 === '/holdings') page = <HoldingsPage toast={toast} />;
@@ -116,6 +119,7 @@ function App() {
   else if (p0 === '/calendar') page = <CalendarPage />;
   else if (p0 === '/cafe') page = <CafePage date={params.get('date')} toast={toast} />;
   else if (p0 === '/settings') page = <SettingsPage toast={toast} prefs={pf} setPrefs={setPrefs} />;
+  else if (p0 === '/guide') page = <GuidePage study={pf.study} />;
   else if (p0 === '/app-settings') page = <SettingsPage part="app" toast={toast} prefs={pf} setPrefs={setPrefs} />;
   else page = <JournalPage key={params.get('date') ?? 'today'} date={params.get('date')} toast={toast} />;
   return (
@@ -123,13 +127,14 @@ function App() {
       <header className="top">
         <a href="#/" className="brand" title="모의투자 일지"><span className="wordmark">STOCK DIARY</span></a>
         <nav>
-          <a href="#/" className={!econ && p0 !== '/app-settings' ? 'on' : ''}>모의투자</a>
+          <a href="#/" className={!econ && !solo ? 'on' : ''}>모의투자</a>
           {pf.study && <a href="#/econ" className={econ ? 'on' : ''}>이슈브리핑{badge > 0 && <span className="e-badge">{badge}</span>}</a>}
+          <a href="#/guide" className={p0 === '/guide' ? 'on' : ''}>사용 설명서</a>
         </nav>
         <span className="spacer" />
         <a href="#/app-settings" className={`gear ${p0 === '/app-settings' ? 'on' : ''}`}>⚙ 설정</a>
       </header>
-      {!econ && p0 !== '/app-settings' && (
+      {!econ && !solo && (
         <div className="e-sub">
           {MOCK.map(([h, name]) => <a key={h} href={`#${h}`} className={p0 === h ? 'on' : ''}>{name}</a>)}
         </div>
