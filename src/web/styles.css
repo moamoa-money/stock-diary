@@ -704,3 +704,26 @@ tr.dragging .drag-handle { cursor: grabbing; color: var(--main); }
 /* 카페 이미지: 사파리에서 이미지로 만들 때 글자 폭이 조금 넓어져 칸 안에서 줄이 넘어가며 겹침 → 한 덩어리는 줄바꿈 금지 (2026-12-13) */
 .cafe .cf-idx > span, .cafe .acct > span, .cafe .bench-mini, .cafe .cf-day { white-space: nowrap; }
 .cafe .cf-idx { gap: 6px 16px; }
+
+/* 카페 이미지 지수 칸: 바둑판 · 값과 등락은 오른쪽 맞춤 (2026-12-14) — 칸 수는 폭에 맞춰, 테두리는 첫 줄·첫 칸만 숨김 */
+.cf-idxw { margin-bottom: 10px; }
+.cf-idxl { font-size: 12px; color: var(--muted); margin: 0 0 4px 2px; }
+.cf-idx2o { background: #F1EEE5; border-radius: 12px; overflow: hidden; }
+.cf-idx2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); margin: -1px 0 0 -1px; }
+.cf-idx2 .c { padding: 6px 12px; border-left: 1px solid #E4DFD3; border-top: 1px solid #E4DFD3; line-height: 1.35; }
+.cf-idx2 small { display: block; font-size: 12px; color: var(--muted); }
+.cf-idx2 .c > div { text-align: right; white-space: nowrap; font-size: 12.5px; }
+.cf-idx2 b { font-size: 14px; font-weight: 700; color: var(--ink); }
+
+/* 카페 이미지 맨 위 누적 수익률: 누적 전체 | 국내 | 해외 세 칸, 낮게 (2026-12-14) */
+.cf-acc3 { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: #fff; border: 1px solid #ECE7DC; border-radius: 12px; overflow: hidden; margin: 8px 0 10px; }
+.cf-acc3 > div { padding: 5px 12px 6px; border-left: 1px solid #ECE7DC; line-height: 1.4; }
+.cf-acc3 > div:first-child { border-left: 0; }
+.cf-acc3 > .t { background: #F4F8F5; }
+.cf-acc3 small { display: block; font-size: 11.5px; color: var(--muted); }
+.cf-acc3 b { font-size: 15px; }
+.cf-acc3 .amt { font-size: 12px; color: #5b5750; margin-left: 5px; }
+.cf-acc3 .bm { display: block; font-size: 11.5px; color: var(--muted); }
+/* 누적 세 칸도 지수 칸처럼: 이름표는 왼쪽 위, 수치는 오른쪽 맞춤 (2026-12-14) */
+.cf-acc3 > div { text-align: right; white-space: nowrap; }
+.cf-acc3 small { text-align: left; }

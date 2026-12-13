@@ -38,6 +38,22 @@ const addMonth = (m: string, k: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
 const naver = (it: { name: string; link: string }) => it.link || `https://m.stock.naver.com/search?keyword=${encodeURIComponent(it.name)}`;
+/** 카페 이미지 지수 칸: 바둑판(폭에 맞춰 3~4칸), 이름은 왼쪽 위 · 값과 등락은 오른쪽 맞춤 (2026-12-14) */
+function IdxGrid({ list }: { list: { id: number; name: string; value: number | null; prev: number | null | undefined }[] }) {
+  return (
+    <div className="cf-idx2o">
+      <div className="cf-idx2">
+        {list.map((i) => (
+          <div key={i.id} className="c">
+            <small>{i.name}</small>
+            <div><b>{fmt(i.value!)}</b> <Chg now={i.value!} before={i.prev} /></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Chg({ now, before }: { now: number; before: number | null | undefined }) {
   if (before == null || !before) return null;
   const p = ((now - before) / before) * 100;
@@ -55,12 +71,12 @@ type NextWeek = { week: string; end: string; events: { id: number; date: string;
 type NxIt = { k: string; id: number; name: string; body: string };
 type NxEv = { k: string; id: number; date: string; title: string; note: string };
 type Notice = { title: string; start: string; end: string; allowed: string; banned: string; memo: string };
-type Pocket = { deposit: number; cash: number; stockValue: number; total: number };
+type Pocket = { deposit: number; cash: number; stockValue: number; total: number; cost: number };
 type HeldStock = { id: number; name: string; link: string; currency: Cur; ticker: string; qty: number; avg: number; cost: number; first: string | null; realized: number; last: { date: string; value: number } | null; value: number; stop: Stop | null; watchFrom: string | null; watch: { from: string | null; base: { date: string; value: number } | null; traded: boolean } | null };
 type Stop = { price: number; stage: 'base' | 'even' | 'trail' | 'manual'; high: number | null; hit: boolean };
 type StopRule = { enabled: boolean; loss: number; even: number; trailFrom: number; trailGap: number };
 /** 계좌: 국내(원) · 해외(달러) 따로. all = 원으로 바꾼 전체 (해외를 쓰는데 원/달러 값이 없으면 null) */
-interface Account { today: string; krw: Pocket; usd: Pocket; usesUSD: boolean; fx: { value: number; date: string } | null; all: { deposit: number; total: number } | null; started: boolean; stocks: HeldStock[]; cashMoves: { id: number; date: string; amount: number; memo: string; currency: Cur }[]; stopRule: StopRule; bench: { KRW: Bench | null; USD: Bench | null; usdName: string } }
+interface Account { today: string; krw: Pocket; usd: Pocket; usesUSD: boolean; fx: { value: number; date: string } | null; all: { deposit: number; total: number } | null; started: boolean; stocks: HeldStock[]; cashMoves: { id: number; date: string; amount: number; memo: string; currency: Cur }[]; stopRule: StopRule; bench: { KRW: Bench | null; USD: Bench | null; usdName: string }; holdBench?: { KRW: Bench | null; USD: Bench | null } }
 type Bench = { name: string; base: { date: string; value: number }; now: { date: string; value: number } };
 const pocketOf = (a: Account, c: Cur) => (c === 'USD' ? a.usd : a.krw);
 /** 손절선 단계 글자 */
@@ -72,13 +88,6 @@ const benchGap = (pk: Pocket, b: Bench) => ((pk.total - pk.deposit) / pk.deposit
 function Gap({ v }: { v: number }) {
   const r = Math.round(v * 100) / 100;
   return <span className={r > 0 ? 'up' : r < 0 ? 'down' : 'muted'}>{r > 0 ? '+' : r < 0 ? '−' : '±'}{Math.abs(r).toFixed(2)}%p</span>;
-}
-/** 계좌 한 줄 옆 '코스피 대비 +3.10%p' */
-function BenchMini({ a, c }: { a: Account; c: Cur }) {
-  const b = a.bench?.[c];
-  const pk = pocketOf(a, c);
-  if (!b || !pk.deposit) return null;
-  return <span className="bench-mini">{b.name} 대비 <Gap v={benchGap(pk, b)} /></span>;
 }
 /** 보유 종목 계좌 칸 아래 '같은 기간 코스피 ▲1.10% · 코스피 대비 +3.10%p' */
 function BenchLine({ a, c }: { a: Account; c: Cur }) {
@@ -94,15 +103,55 @@ function BenchLine({ a, c }: { a: Account; c: Cur }) {
   );
 }
 
-/** 누적 수익률 한 줄: 해외를 안 쓰면 예전 그대로, 쓰면 전체 · 국내 · 해외 */
+/** 지금 가진 주식의 증권사 기준 수익률 (산 돈 대비) + 같은 기간 지수 대비 — 국내·해외 따로 (2026-12-14) */
+function holdOf(a: Account, c: Cur) {
+  const pk = pocketOf(a, c);
+  if (!(pk.cost > 0)) return null;
+  const amt = pk.stockValue - pk.cost;
+  const b = a.holdBench?.[c] ?? null;
+  const gap = b ? (amt / pk.cost - (b.now.value - b.base.value) / b.base.value) * 100 : null;
+  return { pk, amt, b, gap };
+}
+const signed = (n: number, c: Cur) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}`;
+function HoldBit({ a, c }: { a: Account; c: Cur }) {
+  const h = holdOf(a, c);
+  return (
+    <span>
+      {c === 'USD' ? '해외' : '국내'}{' '}
+      {h ? <><b><Chg now={h.pk.stockValue} before={h.pk.cost} /></b> <span className="muted small">{signed(h.amt, c)}</span>{h.b && h.gap != null && <> <span className="bench-mini">{h.b.name} 대비 <Gap v={h.gap} /></span></>}</> : <span className="muted">—</span>}
+    </span>
+  );
+}
+
+/** 누적 수익률 한 줄: 전체 = 넣은 돈 전체 대비, 국내·해외 = 지금 가진 주식의 산 돈 대비(증권사 기준) */
 function AccLine({ a, withTotal = true }: { a: Account; withTotal?: boolean }) {
-  if (!a.usesUSD) return <span>{withTotal && <>총 <b>{won(a.krw.total)}원</b> · </>}<Chg now={a.krw.total} before={a.krw.deposit} />{withTotal && ' 누적'} <BenchMini a={a} c="KRW" /></span>;
+  const tot = !a.usesUSD ? { total: a.krw.total, deposit: a.krw.deposit } : a.all;
   return (
     <span className="acct">
-      {a.all ? <span>전체 {withTotal && <b>{won(a.all.total)}원</b>} <b><Chg now={a.all.total} before={a.all.deposit} /></b></span> : <span title="시장 달력에 원/달러 값을 적으면 전체가 나와요">전체 —</span>}
-      {a.krw.deposit !== 0 && <span>국내 <b><Chg now={a.krw.total} before={a.krw.deposit} /></b> <BenchMini a={a} c="KRW" /></span>}
-      <span>해외 <b><Chg now={a.usd.total} before={a.usd.deposit} /></b> <BenchMini a={a} c="USD" /></span>
+      {tot ? <span>{withTotal && <>총 <b>{won(tot.total)}원</b> · </>}전체 <b><Chg now={tot.total} before={tot.deposit} /></b></span> : <span title="시장 달력에 원/달러 값을 적으면 전체가 나와요">전체 —</span>}
+      {(!a.usesUSD || a.krw.deposit !== 0 || a.krw.cost > 0) && <HoldBit a={a} c="KRW" />}
+      {a.usesUSD && <HoldBit a={a} c="USD" />}
     </span>
+  );
+}
+/** 카페 이미지 맨 위: 누적 전체 | 국내 | 해외 세 칸 (낮게) */
+function CafeAcc({ a }: { a: Account }) {
+  const tot = !a.usesUSD ? { total: a.krw.total, deposit: a.krw.deposit } : a.all;
+  const cell = (c: Cur) => {
+    const h = holdOf(a, c);
+    return (
+      <div key={c}>
+        <small>{c === 'USD' ? '해외' : '국내'}</small>
+        {h ? <><b><Chg now={h.pk.stockValue} before={h.pk.cost} /></b><span className="amt">{signed(h.amt, c)}</span>{h.b && h.gap != null && <span className="bm">{h.b.name} 대비 <Gap v={h.gap} /></span>}</> : <><b className="muted">—</b><span className="amt">보유 없음</span></>}
+      </div>
+    );
+  };
+  return (
+    <div className="cf-acc3">
+      <div className="t"><small>누적 전체</small>{tot ? <><b><Chg now={tot.total} before={tot.deposit} /></b><span className="amt">{signed(tot.total - tot.deposit, 'KRW')}</span></> : <b className="muted">—</b>}</div>
+      {cell('KRW')}
+      {a.usesUSD && cell('USD')}
+    </div>
   );
 }
 
@@ -1312,10 +1361,9 @@ export function CafePage({ date, toast }: { date: string | null; toast: Toast })
           <div className="cafe" ref={ref}>
             <div className="row cf-head">
               <b className="ct">{md(w.week, false)} ~ {md(w.end, false)} 모의투자 주간 일지</b>
-              <span className="spacer" />
-              <span className="cf-acc">누적 <AccLine a={acc} withTotal={false} /></span>
             </div>
-            {weekIdx.length > 0 && <div className="cf-idx"><span>한 주 동안</span>{weekIdx.map((i) => <span key={i.id}>{i.name} <b>{fmt(i.value!)}</b> <Chg now={i.value!} before={i.prev} /></span>)}</div>}
+            <CafeAcc a={acc} />
+            {weekIdx.length > 0 && <div className="cf-idxw"><div className="cf-idxl">지수 · 지난주 종가 대비</div><IdxGrid list={weekIdx} /></div>}
             {!hide.has('scenario') && <CafeScenario s={w.scenario} up={w.scenarioUp} down={w.scenarioDown} />}
             <div className="cf-box">
               <div className="row">
@@ -1400,11 +1448,10 @@ export function CafePage({ date, toast }: { date: string | null; toast: Toast })
           <div className="cafe" ref={ref}>
             <div className="row cf-head">
               <b className="ct">{md(day)} 모의투자 일지</b>
-              <span className="spacer" />
-              <span className="cf-acc">누적 <AccLine a={acc} withTotal={false} /></span>
             </div>
+            <CafeAcc a={acc} />
             {shownIdx.length > 0 && (
-              <div className="cf-idx">{shownIdx.map((i) => <span key={i.id}>{i.name} <b>{fmt(i.value!)}</b> <Chg now={i.value!} before={i.prev} /></span>)}</div>
+              <div className="cf-idxw"><div className="cf-idxl">지수 · 전날 종가 대비</div><IdxGrid list={shownIdx} /></div>
             )}
             {!dHide.has('scenario') && <CafeScenario s={d.scenario} up={d.scenarioUp ?? ''} down={d.scenarioDown ?? ''} />}
             {!dHide.has('sched') && (d.journal?.schedule || d.journal?.plan) && (

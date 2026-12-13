@@ -29,7 +29,8 @@ function loadImg(src: string): Promise<HTMLImageElement> {
 }
 async function drawBlob(el: HTMLElement): Promise<Blob> {
   // 조상에 zoom이 있어도 CSS 폭 그대로 (공부 앱 .app zoom 1.15)
-  const w = Math.round(parseFloat(getComputedStyle(el).width)) || el.offsetWidth;
+  // 휴대폰에서 만들어도 컴퓨터와 같은 폭(680)으로 — 좁게 만들면 표가 잘리고 카페에서도 작게 보였음 (12/14)
+  const w = Math.max(680, Math.round(parseFloat(getComputedStyle(el).width)) || el.offsetWidth);
   const h0 = el.offsetHeight;
   const bs = getComputedStyle(document.body);
   const root = document.createElementNS(XHTML, 'div') as HTMLElement;

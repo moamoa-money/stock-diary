@@ -28,7 +28,8 @@ export type Cur = 'KRW' | 'USD';
 const cur = (v: unknown): Cur => (v === 'USD' ? 'USD' : 'KRW');
 type Stock = { id: number; name: string; link: string; currency: Cur; ticker: string; watchFrom: string | null };
 const toStock = (r: Record<string, unknown>): Stock => ({ id: Number(r.id), name: String(r.name), link: String(r.link ?? ''), currency: cur(r.currency), ticker: String(r.ticker ?? ''), watchFrom: r.watch_from ? String(r.watch_from) : null });
-type Pocket = { deposit: number; cash: number; stockValue: number; total: number };
+// cost = 지금 가진 주식을 산 돈 (증권사 기준 수익률 = (stockValue − cost) ÷ cost)
+type Pocket = { deposit: number; cash: number; stockValue: number; total: number; cost: number };
 /** 원/달러 마지막 값 (시장 달력) — 해외 계좌를 원으로 바꿔 전체를 대략 보여 줄 때만 씀 */
 export const fxRate = (env: Env) =>
   first(env, "SELECT v.value, v.date FROM econ_values v JOIN econ_items i ON i.id = v.item_id WHERE i.name IN ('원/달러', '환율', '원달러', 'USD/KRW') ORDER BY v.date DESC LIMIT 1", [], (r) => ({ value: Number(r.value), date: String(r.date) }));
@@ -112,7 +113,7 @@ export async function account(env: Env) {
   const allStocks = await all(env, 'SELECT id, currency, stop_price FROM stocks', [], (r) => ({ id: Number(r.id), currency: cur(r.currency), stop: r.stop_price == null ? null : Number(r.stop_price) }));
   const curOf = new Map(allStocks.map((x) => [x.id, x.currency] as const));
   const manualStop = new Map(allStocks.map((x) => [x.id, x.stop] as const));
-  const pk = (): Pocket => ({ deposit: 0, cash: 0, stockValue: 0, total: 0 });
+  const pk = (): Pocket => ({ deposit: 0, cash: 0, stockValue: 0, total: 0, cost: 0 });
   const P: Record<Cur, Pocket> = { KRW: pk(), USD: pk() };
   for (const c of cash) (P[c.currency].deposit += c.amount), (P[c.currency].cash += c.amount);
   const hold = new Map<number, { qty: number; cost: number; first: string | null; realized: number }>();
@@ -160,7 +161,14 @@ export async function account(env: Env) {
     const watch = h.qty > 0 ? null : { from: s.watchFrom, base: watchBase.get(s.id) ?? null, traded: hold.has(s.id) };
     return { ...s, qty: h.qty, avg, cost: h.cost, first: h.first, realized: h.realized, last, value: h.qty * now, stop, watch };
   });
-  for (const r of rows) P[r.currency].stockValue += r.value;
+  const firstHeld: Record<Cur, string | null> = { KRW: null, USD: null }; // 지금 가진 주식을 처음 산 날 (지수 비교 시작점)
+  for (const r of rows) {
+    P[r.currency].stockValue += r.value;
+    if (r.qty > 0) {
+      P[r.currency].cost += r.cost;
+      if (r.first && (!firstHeld[r.currency] || r.first < firstHeld[r.currency]!)) firstHeld[r.currency] = r.first;
+    }
+  }
   for (const c of ['KRW', 'USD'] as const) P[c].total = P[c].cash + P[c].stockValue;
   // 해외 계좌를 쓰는지: 달러 입출금이나 달러 종목 매매가 있으면
   const usesUSD = cash.some((c) => c.currency === 'USD') || trades.some((t) => curOf.get(t.stockId) === 'USD');
@@ -168,8 +176,14 @@ export async function account(env: Env) {
   const all_ = !usesUSD ? { deposit: P.KRW.deposit, total: P.KRW.total } : fx ? { deposit: P.KRW.deposit + P.USD.deposit * fx.value, total: P.KRW.total + P.USD.total * fx.value } : null;
   const startOf = (c: Cur) => cash.filter((m) => m.currency === c).map((m) => m.date).sort()[0] ?? null;
   const usdName = await benchUsd(env);
-  const [bKrw, bUsd] = await Promise.all([benchOf(env, '코스피', startOf('KRW')), usesUSD ? benchOf(env, usdName, startOf('USD')) : Promise.resolve(null)]);
-  return { today: today(), krw: P.KRW, usd: P.USD, usesUSD, fx, all: all_, stocks: rows, cashMoves: cash, started: !!cash.length, stopRule: rule, bench: { KRW: bKrw, USD: bUsd, usdName } };
+  const [bKrw, bUsd, hKrw, hUsd] = await Promise.all([
+    benchOf(env, '코스피', startOf('KRW')),
+    usesUSD ? benchOf(env, usdName, startOf('USD')) : Promise.resolve(null),
+    benchOf(env, '코스피', firstHeld.KRW),
+    usesUSD ? benchOf(env, usdName, firstHeld.USD) : Promise.resolve(null),
+  ]);
+  // holdBench: 지금 가진 주식을 처음 산 날부터의 지수 (국내·해외 주식 수익률과 같은 기간으로 비교)
+  return { today: today(), krw: P.KRW, usd: P.USD, usesUSD, fx, all: all_, stocks: rows, cashMoves: cash, started: !!cash.length, stopRule: rule, bench: { KRW: bKrw, USD: bUsd, usdName }, holdBench: { KRW: hKrw, USD: hUsd } };
 }
 
 /** 수익률 글자 (한 달 일지·카페 글용) */
@@ -329,7 +343,9 @@ export async function saveTrade(env: Env, b: Record<string, unknown>) {
   const vals = [needDate(b.date), sid, b.side === 'sell' ? 'sell' : 'buy', qty, price, one(b.expect), one(b.actual), str(b.reason, 1000), mood];
   if (b.id) await run(env, 'UPDATE trades SET date = ?, stock_id = ?, side = ?, qty = ?, price = ?, expect = ?, actual = ?, reason = ?, mood = ? WHERE id = ?', [...vals, Number(b.id)]);
   else await run(env, 'INSERT INTO trades (date, stock_id, side, qty, price, expect, actual, reason, mood, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [...vals, Date.now()]);
-  await run(env, 'INSERT OR IGNORE INTO prices (stock_id, date, value) VALUES (?, ?, ?)', [sid, vals[0], price]);
+  // 그날 종가가 아직 없으면 매매 가격을 임시로 — '자동 값'(auto=1)으로 넣어야 장 마감 뒤 진짜 종가로 바뀜
+  // (예전엔 '직접 적은 값'으로 들어가 매수가가 종가로 굳었음, 2026-12-14)
+  await run(env, 'INSERT OR IGNORE INTO prices (stock_id, date, value, auto) VALUES (?, ?, ?, 1)', [sid, vals[0], price]);
 }
 export async function delTrade(env: Env, id: unknown) {
   await run(env, 'DELETE FROM trades WHERE id = ?', [Number(id)]);
