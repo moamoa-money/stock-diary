@@ -1,6 +1,7 @@
 // 모의투자 일지 — 화면 입구: 로그인 · 메뉴 · 알림
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { UpdateBar } from './UpdateBar';
 import { api } from './api';
 import { Econ, useEconBadge } from './Econ';
 import { GuidePage } from './Guide';
@@ -140,6 +141,7 @@ function App() {
       )}
       <main>{page}<footer className="credit">© 2026 모아모아 · 판매·무단 재배포 금지</footer></main>
       <UpdateNews />
+      <UpdateBar />
       {toastMsg && <div className={`toast ${toastMsg.bad ? 'bad' : ''}`}>{toastMsg.msg}</div>}
     </div>
   );
