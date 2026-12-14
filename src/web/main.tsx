@@ -2,6 +2,7 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { UpdateBar } from './UpdateBar';
+import { UpdateKit } from './UpdateKit';
 import { api } from './api';
 import { Econ, useEconBadge } from './Econ';
 import { GuidePage } from './Guide';
@@ -42,13 +43,50 @@ function Login({ setup, done }: { setup: boolean; done: () => void }) {
   return (
     <form className="login card" onSubmit={go}>
       <div className="wordmark big">STOCK DIARY</div>
-      <h1>모의투자 일지</h1>
-      {setup && <p className="muted">처음이에요. 들어올 때 쓸 비밀번호를 정해 주세요 (6자 이상).</p>}
+      <h1>{setup ? '설치 마무리' : '모의투자 일지'}</h1>
+      {setup && <Steps at={1} />}
+      {setup && <p className="muted">들어올 때 쓸 비밀번호를 정해 주세요 (6자 이상).</p>}
       <input className="text" type="password" placeholder="비밀번호" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
       {setup && <input className="text" type="password" placeholder="비밀번호 한 번 더" value={pw2} onChange={(e) => setPw2(e.target.value)} />}
       {err && <div className="err">{err}</div>}
-      <button className="btn primary big">{setup ? '시작하기' : '들어가기'}</button>
+      <button className="btn primary big">{setup ? '다음' : '들어가기'}</button>
     </form>
+  );
+}
+
+// 설치 마무리 단계 표시: 1 비밀번호 · 2 자동 업데이트 (at=3이면 둘 다 마침)
+function Steps({ at }: { at: 1 | 2 | 3 }) {
+  const one = (n: 1 | 2, name: string) => (
+    <span className={at > n ? 'done' : at === n ? 'on' : ''}>
+      <span className="stp-n">{at > n ? '✓' : n}</span> {name}
+    </span>
+  );
+  return <div className="setup-steps">{one(1, '비밀번호')}<span className="bar" />{one(2, '자동 업데이트')}</div>;
+}
+
+// 설치 마무리 2단계: 자동 업데이트 켜기 — 켜짐이 확인되어야(비공개는 본인 확인) 일지로 들어감
+function SetupUpdate({ done }: { done: () => void }) {
+  const [fin, setFin] = useState(false);
+  const finish = (how: 'on' | 'private') => api('/update-done', { how }).then(() => setFin(true));
+  if (fin)
+    return (
+      <div className="login card">
+        <div className="wordmark big">STOCK DIARY</div>
+        <svg className="setup-check" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="28" cy="28" r="26" /><path d="M17 29l7.5 7.5L39 21" strokeWidth="2.6" /></svg>
+        <h1>설치가 끝났어요</h1>
+        <Steps at={3} />
+        <p className="muted">이제 새 기능은 저절로 들어와요.</p>
+        <button className="btn primary big" onClick={done}>일지 쓰러 가기</button>
+      </div>
+    );
+  return (
+    <div className="login card setup-wide">
+      <div className="wordmark big">STOCK DIARY</div>
+      <h1>마지막 단계: 자동 업데이트 켜기</h1>
+      <Steps at={2} />
+      <p className="muted">새 기능을 매일 새벽 3시에 받아 오는 장치예요.<br />한 번만 켜 두면 끝이에요.</p>
+      <UpdateKit upstream="moamoa-money/stock-diary" storageKey="mi_repo" setup onDone={finish} />
+    </div>
   );
 }
 
@@ -92,11 +130,11 @@ function UpdateNews() {
 }
 
 function App() {
-  const [st, setSt] = useState<{ setup: boolean; in: boolean; prefs: Prefs | null } | null>(null);
+  const [st, setSt] = useState<{ setup: boolean; in: boolean; prefs: Prefs | null; upd?: boolean | null } | null>(null);
   const [toastMsg, setToastMsg] = useState<{ msg: string; bad: boolean } | null>(null);
   const hash = useHash();
   const badge = useEconBadge(hash, !!st?.in && st.prefs?.study !== false);
-  const load = () => api<{ setup: boolean; in: boolean; prefs: Prefs | null }>('/status').then(setSt);
+  const load = () => api<{ setup: boolean; in: boolean; prefs: Prefs | null; upd?: boolean | null }>('/status').then(setSt);
   useEffect(() => void load(), []);
   const toast: Toast = useCallback((msg, bad = false) => {
     setToastMsg({ msg, bad });
@@ -104,6 +142,7 @@ function App() {
   }, []);
   if (!st) return <div className="loading">불러오는 중…</div>;
   if (!st.in) return <Login setup={st.setup} done={load} />;
+  if (st.upd === false) return <SetupUpdate done={load} />;
   const pf: Prefs = st.prefs ?? { study: true, lecture: true };
   const setPrefs = (p: Prefs) => setSt({ ...st, prefs: p });
   const [path, qs] = hash.split('?');

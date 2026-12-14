@@ -742,3 +742,19 @@ tr.dragging .drag-handle { cursor: grabbing; color: var(--main); }
 .updbar-t { display: inline-flex; align-items: center; gap: 8px; }
 .updbar-t svg { color: #0F5132; }
 .updbar-b { border: 0; border-radius: 10px; background: #0F5132; color: #fff; font: inherit; font-weight: 700; padding: 9px 18px; font-size: 15.5px; cursor: pointer; }
+
+/* 설치 마무리 (비밀번호 → 자동 업데이트 켜기 → 설치 완료) */
+.setup-steps { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
+.setup-steps .stp-n { display: inline-flex; align-items: center; justify-content: center; width: 21px; height: 21px; border-radius: 50%; border: 1.5px solid var(--line); font-size: 12px; margin-right: 2px; }
+.setup-steps .on { color: var(--main); font-weight: 700; }
+.setup-steps .on .stp-n { border-color: var(--main); }
+.setup-steps .done .stp-n { background: var(--main); border-color: var(--main); color: #fff; }
+.setup-steps .bar { width: 24px; height: 1px; background: var(--line); }
+.setup-check { color: var(--main); }
+.login.setup-wide { max-width: 560px; }
+.upd-setup { width: 100%; text-align: left; }
+.upd-setup .row input.text { flex: 1; }
+.upd-priv { display: flex; flex-direction: column; gap: 10px; align-items: stretch; text-align: left; }
+.upd-box.plain { border-left: 0; border: 1px solid var(--line); margin-top: 0; }
+.btn.line { background: transparent; color: var(--main); border: 1px solid var(--main); box-shadow: none; }
+.linkbtn { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; padding: 4px; display: block; margin: 12px auto 0; }
